@@ -1,0 +1,95 @@
+# Nutterx Tournament Website
+
+Tournament website developed by **Nutterx Technologies** (tap the name on the site to chat on WhatsApp). Teams register,
+the admin approves them, and once the chosen number of teams is confirmed the whole competition runs itself: the admin only types in scores.
+
+Stack: Node.js + Express, MongoDB Atlas (Mongoose), plain HTML/CSS/JavaScript frontend. No build step.
+
+## 1. Set up MongoDB Atlas
+1. Create a free cluster at https://cloud.mongodb.com.
+2. **Database Access**: add a database user (username + password).
+3. **Network Access**: allow your server's IP (use `0.0.0.0/0` while testing, and for hosts with changing IPs).
+4. **Connect > Drivers**: copy the connection string and add a database name before the `?`, e.g.
+   `mongodb+srv://USER:PASS@cluster0.abcde.mongodb.net/tournament?retryWrites=true&w=majority`
+   (if the password has special characters, URL-encode them).
+
+## 2. Configure
+Edit `.env` (a copy of `.env.example` is already there):
+
+| Variable | Meaning |
+|---|---|
+| `MONGODB_URI` | Atlas connection string |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Admin login |
+| `SESSION_SECRET` | Long random text that signs admin sessions |
+| `REQUIRED_TEAMS` | Starting value for the number of teams (even, 12 to 36, default 20). The admin changes it in the Admin page |
+| `DEFAULT_TOURNAMENT_NAME` | Name used until the admin sets one |
+| `PORT` | Default 3000 |
+
+## 3. Run
+```
+npm install
+npm start
+```
+- Public page: `http://localhost:3000/`
+- Admin page: `http://localhost:3000/?admin=true` (then log in with the `.env` username and password)
+- Rules check without a database: `npm test`
+
+## How it works
+**Registration**: name, WhatsApp number, team name and short code (2 to 4 characters, e.g. MUN). Team names, codes
+and WhatsApp numbers must be unique. Registrations wait in the admin page; WhatsApp numbers are never shown publicly.
+
+**Number of teams**: the admin picks it in Admin > Tournament (any even number from 12 to 36, so fixtures and stages always work out). Approved teams appear on the public page. When that many teams are approved, registration closes
+and the admin can press **Start tournament**.
+
+**League phase**: the system draws 8 matchdays. Every team plays 8 different opponents, 4 at home and 4 away.
+Win 3 points, draw 1, loss 0. Table order: points, goal difference, goals scored, then approval order.
+
+**Automatic qualification** (after the last league score is entered):
+- 1st to 4th go straight to the quarter-finals.
+- 5th to 12th play single-match playoffs: 5v12, 6v11, 7v10, 8v9.
+- 13th to 20th are eliminated.
+- With 12 teams nobody is eliminated in the league phase; with more, everyone below 12th is out.
+- Quarter-finals: 1st vs winner 8v9, 2nd vs winner 7v10, 3rd vs winner 6v11, 4th vs winner 5v12.
+- Semi-finals: QF1 winner vs QF4 winner, QF2 winner vs QF3 winner. Then the final.
+- Knockout matches cannot end level: if the score is a draw, the admin picks the penalty winner.
+- Editing or clearing a score re-seeds everything that depends on it, and resets those dependent matches.
+
+**Public page**: a live-score style league table (rows 1 to N, filled in as teams join, colour coded, with form), knockout tables, every matchday, and all teams, plus Past tournaments. Tap a team to see its
+standing and finished/upcoming fixtures. Every table has a **Download PNG** button, and every image carries a faint
+"Nutterx Technologies" watermark and the tournament name. The page refreshes itself every 20 seconds.
+The app never uses browser pop-up alerts: confirmations are in-page overlays and results are shown as toasts.
+
+**Admin page**: a sidebar lets the admin pick what to do, and the main area shows only that action.
+- *Overview*: progress cards, a "what to do next" checklist and the newest registrations.
+- *Registrations*: approve, reject or remove teams (WhatsApp numbers link straight to chat).
+- *Tournament setup*: tournament name, number of teams, **sample teams** and the Start button.
+- *Scores*: **search a team by name or code**, see all of its matches (league and knockout), and fill in the ones that
+  have been played. Filter by All / To play / Played, or browse by matchday or knockout stage.
+- *Standings and bracket*: what the public sees, for a quick check.
+- *New tournament*: pick a new name and number of teams, and choose whether to **keep the previous tournament in History** (default) or delete it (needs `RESET` typed).
+- *History*: tournaments you kept. They stay viewable on the public page under Past tournaments.
+
+**Sample teams (demo)**: in Tournament setup, tick Premier League clubs (the list is in `src/sampleTeams.js`) and add them. They join
+already approved, so you can press Start and see the fixtures, table and knockouts arrange themselves. The public page shows a
+Demo notice while sample teams are in. Remove them, or use New tournament, before real teams register.
+
+**Public page navigation**: a sticky bar with section links and a **global search** (teams, matches, and "jump to" sections such as
+Matchday 3 or Final). Press `/` to focus the search.
+
+## Deploying
+Any Node host works (Render, Railway, a VPS with PM2). Set the same variables from `.env` in the host's settings,
+use `npm start`, and allow the host's IP in Atlas Network Access. Use HTTPS in production.
+
+## Project layout
+```
+server.js                 Express app + MongoDB connection
+src/config.js             .env loading and validation
+src/auth.js               admin login, signed tokens, rate limiting
+src/models.js             Settings, Team, Match
+src/service.js            database actions: start, recompute, reset
+src/routes/               public.js (state, register) and admin.js
+src/logic/                pure rules: fixtures, standings, bracket, state
+src/sampleTeams.js        sample Premier League clubs for demo mode
+public/                   website (index.html, css/, js/)
+test/simulate.js          plays a full tournament in memory
+```
