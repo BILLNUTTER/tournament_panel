@@ -6,10 +6,9 @@ const missing = ['MONGODB_URI', 'ADMIN_USERNAME', 'ADMIN_PASSWORD', 'SESSION_SEC
   (key) => !process.env[key]
 );
 if (missing.length) {
-  console.error(
-    `\n[config] Missing values in .env: ${missing.join(', ')}\n` +
-      '         Copy .env.example to .env and fill them in.\n'
-  );
+  const msg = `Missing environment variables: ${missing.join(', ')}. Locally, copy .env.example to .env. On Vercel, add them under Settings > Environment Variables and redeploy.`;
+  console.error(`\n[config] ${msg}\n`);
+  if (process.env.VERCEL) throw new Error(msg);
   process.exit(1);
 }
 

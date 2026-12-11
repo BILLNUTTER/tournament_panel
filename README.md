@@ -77,12 +77,28 @@ Demo notice while sample teams are in. Remove them, or use New tournament, befor
 Matchday 3 or Final). Press `/` to focus the search.
 
 ## Deploying
-Any Node host works (Render, Railway, a VPS with PM2). Set the same variables from `.env` in the host's settings,
-use `npm start`, and allow the host's IP in Atlas Network Access. Use HTTPS in production.
+
+### Vercel
+1. Push the project to GitHub (the `.env` file is ignored on purpose) and import it in Vercel. No build settings are needed:
+   leave Framework as "Other", and Vercel serves `public/` as the website and `api/index.js` as the backend
+   (`vercel.json` routes every `/api/*` request to it).
+2. In **Settings > Environment Variables** add: `MONGODB_URI`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `SESSION_SECRET`
+   (optional: `REQUIRED_TEAMS`, `DEFAULT_TOURNAMENT_NAME`). Vercel does not read `.env`. Redeploy after adding them.
+3. In Atlas > **Network Access** allow `0.0.0.0/0` (Vercel's IP addresses change).
+4. Open `https://your-site.vercel.app/` and `https://your-site.vercel.app/?admin=true`.
+If `/api/state` shows an error, open the deployment's **Logs** tab: a missing variable or a database connection problem is
+named there.
+
+### Render, Railway or a VPS
+Use `npm start` and set the same variables in the host's settings. Allow the host's IP in Atlas Network Access. Use HTTPS.
 
 ## Project layout
 ```
-server.js                 Express app + MongoDB connection
+server.js                 local entry point (npm start)
+api/index.js              Vercel serverless entry point
+vercel.json               routes /api/* to the function
+src/app.js                Express app (routes, security headers)
+src/db.js                 cached MongoDB connection
 src/config.js             .env loading and validation
 src/auth.js               admin login, signed tokens, rate limiting
 src/models.js             Settings, Team, Match
