@@ -73,7 +73,7 @@
           </div>
           <input id="phone-input" name="phone" inputmode="tel" autocomplete="tel-national" placeholder="712 345 678">
         </div>
-        <small>Pick your country, then type your number. It is shown on your team profile so opponents can message you on WhatsApp.</small>
+        <small>Pick your country, then type your number. Required: it is shown on your team profile so opponents can message you.</small>
       </div>`;
   };
 

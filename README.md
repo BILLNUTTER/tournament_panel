@@ -37,8 +37,8 @@ npm start
 ## How it works
 **Registration**: name, team name, short code (2 to 4 characters, e.g. MUN) and WhatsApp number. The number is entered with a **country picker**: a searchable
 list of all countries with small flags, and choosing one fills in the country code (for example +254), so every registration has a country code.
-Pasting a full number such as +44 7700 900123 picks the country automatically. Team names, short codes and numbers must be unique, and the person must tick a box agreeing
-that the number is shown on the team's public profile.
+Pasting a full number such as +44 7700 900123 picks the country automatically. Team names, short codes and numbers must be unique. The number is required and is shown on the team's public profile (no opt-in box),
+because opponents need it to message each other. This also applies to teams that registered earlier.
 
 **Contact on the public profile**: tapping a team name anywhere (tables, fixtures, search, team list) opens its profile with its phone number, a
 "Message on WhatsApp" button, and its upcoming and played matches. Each match also shows the **opponent's number as a tappable link that opens a direct

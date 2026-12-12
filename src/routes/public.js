@@ -48,7 +48,6 @@ router.post(
     if (!country || !digits.startsWith(country.dial)) country = C.byNumber(digits);
     if (!country) throw service.httpError(400, 'The country code of this number is not recognised. Choose your country again.');
     if (digits.length - country.dial.length < 4) throw service.httpError(400, 'That WhatsApp number is too short.');
-    if (req.body.consent !== true) throw service.httpError(400, 'Please tick the box to confirm your WhatsApp number may be shown on your team profile.');
     if (teamName.length < 2 || teamName.length > 40) throw service.httpError(400, 'Enter a team name (2 to 40 characters).');
     if (!/^[A-Z0-9]{2,4}$/.test(teamCode)) throw service.httpError(400, 'The short code must be 2 to 4 letters or numbers, e.g. MUN.');
 

@@ -453,8 +453,7 @@
           <label>Short code<input name="teamCode" maxlength="4" required placeholder="e.g. MUN">
             <small>2 to 4 letters or numbers.</small></label>
           ${TS.phoneFieldHtml()}
-          <label class="check wide"><input type="checkbox" name="consent">
-            <span>I agree that my WhatsApp number is shown on my team's public profile, so opponents can message me about matches.</span></label>
+          <p class="notice wide"><b>Your WhatsApp number is shown on your team profile.</b> It is part of joining the tournament, so opponents can message you directly to arrange matches.</p>
           <div class="form-actions"><button class="btn primary" type="submit">Register team</button>
           <p class="form-msg" role="alert"></p></div>
         </form>
@@ -732,14 +731,14 @@
     const f = document.getElementById('register-form');
     if (!f) return null;
     const e = f.elements;
-    return { ownerName: e.ownerName.value, phone: e.phone.value, teamName: e.teamName.value, teamCode: e.teamCode.value, consent: e.consent.checked };
+    return { ownerName: e.ownerName.value, phone: e.phone.value, teamName: e.teamName.value, teamCode: e.teamCode.value };
   }
 
   function restoreForm(v) {
     const f = document.getElementById('register-form');
     if (!f || !v) return;
     const e = f.elements;
-    e.ownerName.value = v.ownerName; e.phone.value = v.phone; e.teamName.value = v.teamName; e.teamCode.value = v.teamCode; e.consent.checked = v.consent;
+    e.ownerName.value = v.ownerName; e.phone.value = v.phone; e.teamName.value = v.teamName; e.teamCode.value = v.teamCode;
   }
 
   // ---------------------------------------------------------------- team sheet
@@ -833,12 +832,11 @@
     msg.textContent = '';
     const phone = TS.readPhone(form);
     if (phone.error) { msg.textContent = phone.error; return; }
-    if (!f.consent.checked) { msg.textContent = 'Please tick the box to agree that your WhatsApp number is shown on your team profile.'; return; }
     btn.disabled = true;
     try {
       await api('/api/register', {
         method: 'POST',
-        body: { ownerName: f.ownerName.value, whatsapp: phone.number, countryIso: phone.iso, teamName: f.teamName.value, teamCode: f.teamCode.value, consent: true },
+        body: { ownerName: f.ownerName.value, whatsapp: phone.number, countryIso: phone.iso, teamName: f.teamName.value, teamCode: f.teamCode.value },
       });
       form.reset();
       msg.className = 'form-msg ok';
