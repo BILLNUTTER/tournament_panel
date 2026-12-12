@@ -41,6 +41,7 @@ router.post('/teams/:id/approve', wrap(async (req, res) => {
     team.status = 'approved';
     team.approvedAt = new Date();
     await team.save();
+    await service.rebalanceGroups();
   }
   res.json(await adminState());
 }));
@@ -53,7 +54,9 @@ router.post('/teams/:id/reject', wrap(async (req, res) => {
   if (!team) throw service.httpError(404, 'Team not found.');
   team.status = 'rejected';
   team.approvedAt = undefined;
+  team.group = null;
   await team.save();
+  await service.rebalanceGroups();
   res.json(await adminState());
 }));
 
@@ -91,6 +94,7 @@ router.post('/sample-teams', wrap(async (req, res) => {
       status: 'approved', approvedAt: new Date(base + i), isSample: true,
     }))
   );
+  await service.rebalanceGroups();
   res.json({ ...(await adminState()), sampleAdded: fresh.length });
 }));
 
@@ -98,6 +102,7 @@ router.delete('/sample-teams', wrap(async (req, res) => {
   const settings = await service.getSettings();
   if (settings.status !== 'registration') throw service.httpError(400, 'Sample teams can only be removed before the tournament starts. Use "New tournament" instead.');
   await Team.deleteMany({ isSample: true });
+  await service.rebalanceGroups();
   res.json(await adminState());
 }));
 
@@ -124,6 +129,7 @@ router.put('/settings', wrap(async (req, res) => {
   }
 
   await settings.save();
+  await service.rebalanceGroups();
   res.json(await adminState());
 }));
 

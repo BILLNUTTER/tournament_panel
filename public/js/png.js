@@ -4,19 +4,19 @@
   const FONT = '"Instrument Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   const DISPLAY = '"Big Shoulders Display", "Arial Narrow", Impact, sans-serif';
   const C = {
-    page: '#faf8f2',        // milky background
-    navy: '#16255e',        // header band + column heads
-    navyHead: '#1b2c6e',
-    blue: '#5b7cff',        // accent strip
+    page: '#fbf9f3',        // milky background
+    navy: '#0f3b2c',        // header band + table border (deep pitch green)
+    navyHead: '#14503a',    // column heads
+    blue: '#d62839',        // candy-cane strip (red)
     rowA: '#ffffff',
     rowB: '#f3f1e9',
-    line: '#dcdfee',
-    text: '#141d44',
-    strong: '#0b1437',
-    muted: '#8089ad',
+    line: '#dfe3d6',
+    text: '#1a2b22',
+    strong: '#08140e',
+    muted: '#7d968a',
     win: '#0e8f62',
-    sub: '#c9d4ff',
-    foot: '#6b7599',
+    sub: '#d6ebdf',
+    foot: '#6b8277',
   };
   const ZONE = { direct: '#1fbf8a', playoff: '#f5a623', out: '#ec5566' };
 
@@ -63,8 +63,19 @@
     // header band (navy) with accent strip
     ctx.fillStyle = C.navy;
     ctx.fillRect(0, 0, W, HEAD_H - 24);
+    // candy-cane strip under the header
+    ctx.fillStyle = '#fff8ec';
+    ctx.fillRect(0, HEAD_H - 24, W, 6);
     ctx.fillStyle = C.blue;
-    ctx.fillRect(0, HEAD_H - 24, W, 5);
+    for (let sx = -10; sx < W + 10; sx += 24) {
+      ctx.beginPath();
+      ctx.moveTo(sx, HEAD_H - 24);
+      ctx.lineTo(sx + 12, HEAD_H - 24);
+      ctx.lineTo(sx + 6, HEAD_H - 18);
+      ctx.lineTo(sx - 6, HEAD_H - 18);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'right';
@@ -73,7 +84,7 @@
     ctx.fillText('Developed by Nutterx Technologies', W - PAD, 46);
 
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#9fb2ff';
+    ctx.fillStyle = '#ffd77a';
     ctx.font = `700 17px ${FONT}`;
     ctx.fillText(fit(ctx, tournamentName || '', W - PAD * 2 - 300), PAD, 46);
     ctx.fillStyle = '#ffffff';

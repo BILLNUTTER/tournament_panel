@@ -11,9 +11,9 @@ function shuffle(list) {
 }
 
 /**
- * Builds the league-phase fixtures.
- *  - Every team plays `rounds` matches, one per matchday, against `rounds` different opponents.
- *  - Home/away is balanced: with an even number of rounds each team gets exactly half at home.
+ * Round-robin fixtures for one set of teams.
+ *  - Every team meets each opponent once, one match per matchday (odd sizes get one rest day each).
+ *  - Home/away is balanced: in a group of 5 every team plays 2 at home and 2 away.
  *
  * Step 1: the circle method gives `rounds` matchdays where each team meets a different opponent.
  * Step 2: every pairing is oriented by walking closed trails through the pairing graph, so each
@@ -74,4 +74,22 @@ function generateLeagueFixtures(teamIds, rounds) {
   return pairs.map(({ round, order, home, away }) => ({ round, order, home, away }));
 }
 
-module.exports = { generateLeagueFixtures, shuffle };
+/**
+ * League phase: one round-robin per group.
+ * groups: [[teamId, ...], ...]  ->  [{ group, round, order, home, away }]
+ * Matchday N holds round N of every group; `order` numbers the matches within the matchday.
+ */
+function generateGroupFixtures(groups) {
+  const all = [];
+  groups.forEach((ids, group) => {
+    generateLeagueFixtures(ids, ids.length).forEach((f) => all.push({ group, round: f.round, home: f.home, away: f.away }));
+  });
+  all.sort((a, b) => a.round - b.round || a.group - b.group);
+  const counter = {};
+  return all.map((f) => {
+    counter[f.round] = (counter[f.round] || 0) + 1;
+    return { ...f, order: counter[f.round] };
+  });
+}
+
+module.exports = { generateLeagueFixtures, generateGroupFixtures, shuffle };

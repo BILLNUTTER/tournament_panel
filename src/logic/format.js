@@ -1,14 +1,14 @@
 'use strict';
 // Fixed rules of the tournament format (Champions League style).
 
-const LEAGUE_MATCHES = 8; // matches per team in the league phase (4 home, 4 away)
+const GROUP_SIZE = 5; // league phase = groups of 5; every team plays the other 4 in its group
 const DIRECT = 4; // ranks 1-4 go straight to the quarter-finals
 const PLAYOFF_LAST = 12; // ranks 5-12 play the knockout playoffs, the rest are out
 
-const MIN_TEAMS = 12;
-const MAX_TEAMS = 36;
+const MIN_TEAMS = 15; // 3 groups of 5 (the knockouts need at least 12 teams)
+const MAX_TEAMS = 40; // 8 groups of 5
 const TEAM_OPTIONS = [];
-for (let n = MIN_TEAMS; n <= MAX_TEAMS; n += 2) TEAM_OPTIONS.push(n); // even numbers only, so every team gets a match each matchday
+for (let n = MIN_TEAMS; n <= MAX_TEAMS; n += GROUP_SIZE) TEAM_OPTIONS.push(n); // multiples of 5, so groups are always full
 
 const STAGES = ['league', 'playoff', 'qf', 'sf', 'final'];
 const STAGE_LABELS = {
@@ -36,6 +36,10 @@ const SLOT_DEFS = {
   F: { stage: 'final', order: 1, home: { winner: 'SF1' }, away: { winner: 'SF2' } },
 };
 const SLOT_ORDER = Object.keys(SLOT_DEFS);
+
+function groupName(index) {
+  return `Group ${String.fromCharCode(65 + index)}`;
+}
 
 function ordinal(n) {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -70,7 +74,8 @@ module.exports = {
   MIN_TEAMS,
   MAX_TEAMS,
   TEAM_OPTIONS,
-  LEAGUE_MATCHES,
+  GROUP_SIZE,
+  groupName,
   DIRECT,
   PLAYOFF_LAST,
   STAGES,

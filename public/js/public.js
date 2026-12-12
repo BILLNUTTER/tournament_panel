@@ -13,6 +13,7 @@
   TS.initPublic = async function () {
     document.body.classList.add('public');
     bindSearch();
+    TS.initSnow();
 
     document.addEventListener('click', (e) => {
       const team = e.target.closest('[data-team]');
@@ -138,6 +139,8 @@
     return items;
   }
 
+  const groupLetter = (team) => (team && team.groupName ? team.groupName.replace('Group ', '') : '');
+
   function leagueDef() {
     const t = state.tournament;
     const played = state.matches.filter((m) => m.stage === 'league' && m.played).length;
@@ -151,41 +154,110 @@
       legend: legendItems(),
       columns: [
         { label: '#', w: 60, bold: true, strong: true },
-        { label: 'Team', w: 350, align: 'left', strong: true },
-        { label: 'P', w: 62 }, { label: 'W', w: 62 }, { label: 'D', w: 62 }, { label: 'L', w: 62 },
-        { label: 'GF', w: 68 }, { label: 'GA', w: 68 }, { label: 'GD', w: 72 },
+        { label: 'Team', w: 330, align: 'left', strong: true },
+        { label: 'Grp', w: 70 },
+        { label: 'P', w: 60 }, { label: 'W', w: 60 }, { label: 'D', w: 60 }, { label: 'L', w: 60 },
+        { label: 'GF', w: 66 }, { label: 'GA', w: 66 }, { label: 'GD', w: 70 },
         { label: 'Pts', w: 80, bold: true, strong: true },
       ],
       rows: leagueRows().map(({ rank, team, r }) =>
         team
           ? {
               zone: r.zone,
-              cells: [num(rank), { t: team.name, team: team.id, code: team.code }, num(r.played), num(r.won), num(r.drawn),
+              cells: [num(rank), { t: team.name, team: team.id, code: team.code }, { t: groupLetter(team) }, num(r.played), num(r.won), num(r.drawn),
                 num(r.lost), num(r.gf), num(r.ga), { t: TS.signed(r.gd) }, { t: String(r.points) }],
             }
-          : { cells: [num(rank), { t: 'Open place', cls: 'tbd' }, '', '', '', '', '', '', '', ''].map((c) => (c === '' ? { t: '' } : c)) }
+          : { cells: [num(rank), { t: 'Open place', cls: 'tbd' }, '', '', '', '', '', '', '', '', ''].map((c) => (c === '' ? { t: '' } : c)) }
       ),
     };
+  }
+
+  // Last 5 matches, oldest on the left, newest on the right, always laid out in one horizontal row.
+  function formHtml(form, cls, groupL) {
+    const names = { W: 'Win', D: 'Draw', L: 'Loss' };
+    const dots = (form || []).slice(-5).map((f) => `<i class="f f-${f}" title="${names[f]}">${f}</i>`);
+    while (dots.length < 5) dots.push('<i class="f f-n"></i>');
+    const g = groupL ? `<span class="grp sm" title="Group ${esc(groupL)}">${esc(groupL)}</span>` : '';
+    return `<span class="form-row${cls ? ' ' + cls : ''}" aria-label="Last 5 matches, oldest to newest">${g}${dots.join('')}</span>`;
   }
 
   function leagueTableHtml() {
     const rows = leagueRows()
       .map(({ rank, team, r }) => {
         if (!team) {
-          return `<tr class="open"><td class="rk"><span class="rank">${rank}</span></td><td class="tm"><span class="tbd">Open place</span></td>${'<td></td>'.repeat(4)}<td class="g"></td>${'<td></td>'.repeat(2)}<td class="form"></td></tr>`;
+          return `<tr class="open"><td class="rk"><span class="rank">${rank}</span></td><td class="tm"><span class="tbd">Open place</span></td><td class="gc"></td>${'<td></td>'.repeat(4)}<td class="g"></td>${'<td></td>'.repeat(2)}<td class="fm"></td></tr>`;
         }
-        const form = r.form.map((f) => `<i class="f f-${f}">${f}</i>`).join('');
         return `<tr${r.zone ? ` class="z-${r.zone}"` : ''}>
           <td class="rk"><span class="rank">${rank}</span></td>
-          <td class="tm"><button class="team-link" data-team="${esc(team.id)}"><span class="crest">${esc(team.code)}</span><span class="nm">${esc(team.name)}</span></button></td>
+          <td class="tm"><button class="team-link" data-team="${esc(team.id)}"><span class="crest">${esc(team.code)}</span><span class="nm">${esc(team.name)}</span></button>${formHtml(r.form, 'mini', groupLetter(team))}</td>
+          <td class="gc">${groupLetter(team) ? `<span class="grp">${esc(groupLetter(team))}</span>` : ''}</td>
           <td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td>
-          <td class="g">${r.gf}:${r.ga}</td><td>${TS.signed(r.gd)}</td><td class="pts">${r.points}</td>
-          <td class="form">${form}</td></tr>`;
+          <td class="g">${r.gf}:${r.ga}</td><td class="gd">${TS.signed(r.gd)}</td><td class="pts">${r.points}</td>
+          <td class="fm">${formHtml(r.form)}</td></tr>`;
       })
       .join('');
     return `<div class="table-wrap"><table class="ls">
-      <thead><tr><th>#</th><th class="tm-h">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="g">G</th><th>GD</th><th>PTS</th><th class="form">Form</th></tr></thead>
+      <thead><tr><th>#</th><th class="tm-h">Team</th><th class="gc">Grp</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="g">G</th><th class="gd">GD</th><th>PTS</th><th class="fm">Form</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
+  }
+
+  function groupRows(g) {
+    const rows = g.standings.map((r) => ({ rank: r.rank, team: byId[r.teamId], r }));
+    for (let i = rows.length + 1; i <= state.tournament.groupSize; i++) rows.push({ rank: i, team: null, r: null });
+    return rows;
+  }
+
+  function groupDef(index) {
+    const g = state.groups[index];
+    const ms = state.matches.filter((m) => m.stage === 'league' && m.group === index);
+    const played = ms.filter((m) => m.played).length;
+    return {
+      title: g.name,
+      subtitle: `${played} of ${ms.length} matches played, updated ${TS.fmtDate(state.updatedAt)}`,
+      columns: [
+        { label: '#', w: 60, bold: true, strong: true },
+        { label: 'Team', w: 350, align: 'left', strong: true },
+        { label: 'P', w: 62 }, { label: 'W', w: 62 }, { label: 'D', w: 62 }, { label: 'L', w: 62 },
+        { label: 'GF', w: 68 }, { label: 'GA', w: 68 }, { label: 'GD', w: 72 },
+        { label: 'Pts', w: 80, bold: true, strong: true },
+      ],
+      rows: groupRows(g).map(({ rank, team, r }) =>
+        team
+          ? { cells: [num(rank), { t: team.name, team: team.id, code: team.code }, num(r.played), num(r.won), num(r.drawn), num(r.lost), num(r.gf), num(r.ga), { t: TS.signed(r.gd) }, { t: String(r.points) }] }
+          : { cells: [num(rank), { t: 'Open place', cls: 'tbd' }, '', '', '', '', '', '', '', ''].map((c) => (c === '' ? { t: '' } : c)) }
+      ),
+    };
+  }
+
+  function groupTableHtml(g) {
+    const rows = groupRows(g)
+      .map(({ rank, team, r }) => {
+        if (!team) {
+          return `<tr class="open"><td class="rk"><span class="rank">${rank}</span></td><td class="tm"><span class="tbd">Open place</span></td>${'<td></td>'.repeat(6)}</tr>`;
+        }
+        return `<tr><td class="rk"><span class="rank">${rank}</span></td>
+          <td class="tm"><button class="team-link" data-team="${esc(team.id)}"><span class="crest">${esc(team.code)}</span><span class="nm">${esc(team.name)}</span></button></td>
+          <td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${TS.signed(r.gd)}</td><td class="pts">${r.points}</td></tr>`;
+      })
+      .join('');
+    return `<table class="ls mini-ls"><thead><tr><th>#</th><th class="tm-h">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>PTS</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  function groupsHtml() {
+    if (!state.groups || !state.groups.length) return '';
+    const t = state.tournament;
+    return `
+      <section id="groups" class="panel">
+        <div class="panel-head"><div><h2>Groups</h2>
+          <p class="hint">${t.status === 'registration'
+            ? 'Teams are placed in a group automatically when they are approved.'
+            : `Every team plays the other ${t.groupSize - 1} teams in its group. Results feed the league table above.`}</p></div></div>
+        <div class="group-grid">${state.groups.map((g) => `
+          <div class="group-card" id="grp-${g.index}">
+            <header><h3>${esc(g.name)}</h3>${downloadBtn('group', g.index, 'PNG')}</header>
+            <div class="table-wrap">${groupTableHtml(g)}</div>
+          </div>`).join('')}</div>
+      </section>`;
   }
 
   function matchdayDef(round) {
@@ -195,11 +267,14 @@
       title: `Matchday ${round}`,
       subtitle: `${played} of ${ms.length} played, updated ${TS.fmtDate(state.updatedAt)}`,
       columns: [
-        { label: 'Home', w: 320, align: 'right', strong: true },
+        { label: 'Grp', w: 80 },
+        { label: 'Home', w: 310, align: 'right', strong: true },
         { label: 'Score', w: 120, bold: true, strong: true },
-        { label: 'Away', w: 320, align: 'left', strong: true },
+        { label: 'Away', w: 310, align: 'left', strong: true },
       ],
-      rows: ms.map((m) => ({ cells: [side(m, 'home'), scoreCell(m), side(m, 'away')] })),
+      rows: ms.map((m) => ({
+        cells: [{ t: m.groupName ? m.groupName.replace('Group ', '') : '', cls: 'grp' }, side(m, 'home'), scoreCell(m), side(m, 'away')],
+      })),
     };
   }
 
@@ -237,7 +312,7 @@
   }
 
   function stageText(m) {
-    return m.stage === 'league' ? `Matchday ${m.round}` : TS.slotName(m.slot);
+    return m.stage === 'league' ? `${m.groupName ? m.groupName + ', ' : ''}Matchday ${m.round}` : TS.slotName(m.slot);
   }
 
   function teamFixturesDef(id) {
@@ -277,6 +352,7 @@
   function defFor(kind, arg) {
     if (kind === 'league') return leagueDef();
     if (kind === 'md') return matchdayDef(Number(arg));
+    if (kind === 'group') return groupDef(Number(arg));
     if (kind === 'stage') return stageDef(arg);
     if (kind === 'teams') return teamsDef();
     if (kind === 'team') return teamFixturesDef(arg);
@@ -323,6 +399,12 @@
       : '<span class="pill full">Teams confirmed</span>';
   }
 
+  const BAUBLES = `<div class="baubles" aria-hidden="true">
+    <div class="bauble"><span class="cord"></span><svg viewBox="0 0 64 70" width="58" height="64"><rect x="26" y="0" width="12" height="9" rx="2" fill="#e9c15a"/><circle cx="32" cy="38" r="26" fill="#d62839"/><path d="M8 33c10 6 38 6 48 0M10 46c12 7 32 7 44 0" stroke="#ffd24a" stroke-width="3" fill="none"/><ellipse cx="22" cy="26" rx="5" ry="10" fill="#fff" opacity=".4" transform="rotate(25 22 26)"/></svg></div>
+    <div class="bauble"><span class="cord"></span><svg viewBox="0 0 64 70" width="66" height="73"><rect x="26" y="0" width="12" height="9" rx="2" fill="#e9c15a"/><circle cx="32" cy="38" r="26" fill="#fff8ec" stroke="#0b1d15" stroke-width="2"/><polygon points="32,27 41,33.5 37.6,44 26.4,44 23,33.5" fill="#0b1d15"/><path d="M32 27v-7M41 33.5l7-2.5M37.6 44l5 6M26.4 44l-5 6M23 33.5l-7-2.5" stroke="#0b1d15" stroke-width="2" fill="none"/></svg></div>
+    <div class="bauble"><span class="cord"></span><svg viewBox="0 0 64 70" width="54" height="60"><rect x="26" y="0" width="12" height="9" rx="2" fill="#d62839"/><circle cx="32" cy="38" r="26" fill="#ffc94a"/><path d="M32 12l5 10 11 1.5-8 7.5 2 11-10-5.5L22 42l2-11-8-7.5 11-1.5z" fill="#1f8a4c"/><ellipse cx="21" cy="25" rx="4" ry="8" fill="#fff" opacity=".45" transform="rotate(25 21 25)"/></svg></div>
+  </div>`;
+
   function heroHtml() {
     const t = state.tournament;
     const champ = t.championId ? byId[t.championId] : null;
@@ -330,15 +412,19 @@
     const pct = Math.min(100, Math.round((t.approvedCount / t.requiredTeams) * 100));
     return `
       <header class="hero">
+        ${BAUBLES}
         ${state.archived ? `<div class="archive-banner"><span>Archived tournament, saved ${TS.fmtDate(state.savedAt)}.</span>
           <button class="btn small ghost" data-act="back-live">Back to the current tournament</button></div>` : ''}
-        ${t.demo ? '<div class="demo-banner">Demo mode: sample Premier League clubs are in this tournament, so nothing here is real.</div>' : ''}
         <div class="hero-bar">
           <span class="sponsor">Website by ${TS.devLink()}</span>
           ${state.archived ? '<span class="pill done">Archived</span>' : statusPill()}
         </div>
         <h1>${esc(t.name)}</h1>
-        <p class="lede">${t.requiredTeams} clubs. One league phase of 8 matches each, then playoffs, quarter-finals, semi-finals and a final.</p>
+        <p class="lede">${t.groupCount
+          ? `${t.requiredTeams} clubs in ${t.groupCount} groups of ${t.groupSize}. Everyone plays the other ${t.groupSize - 1} in their group, then the overall top ${t.directSpots} go straight to the quarter-finals and ${t.directSpots + 1}th to ${t.playoffLast}th play the playoffs.`
+          : `${t.requiredTeams} clubs, a league phase, playoffs, quarter-finals, semi-finals and a final.`}</p>
+        ${state.archived ? '' : '<p class="greeting"><i>★</i> Merry Christmas and good luck to every team <i>★</i></p>'}
+        ${t.demo ? '<div class="demo-banner demo-after">Demo mode: sample Premier League clubs are in this tournament, so nothing here is real.</div>' : ''}
         ${started ? '' : `
         <div class="progress" aria-label="Teams confirmed">
           <div class="bar"><i style="width:${pct}%"></i></div>
@@ -377,8 +463,8 @@
       t.status === 'registration'
         ? 'Places fill as teams are approved. Positions start counting once the tournament begins.'
         : t.leagueDone
-        ? 'League phase finished. The top 4 are in the quarter-finals; the next 8 are in the playoffs.'
-        : 'Positions update automatically as scores come in. Colours show where each place leads once all matches are played.';
+        ? 'Group stage finished. The top 4 are in the quarter-finals; 5th to 12th are in the playoffs.'
+        : 'All teams ranked together. Positions update automatically as group results come in. Colours show where each place leads once every group match is played.';
     return `
       <section id="table" class="panel feature">
         <div class="panel-head"><div><h2>League table</h2><p class="hint">${note}</p></div>${downloadBtn('league')}</div>
@@ -428,7 +514,7 @@
     }
     return `
       <section id="matchdays" class="panel">
-        <div class="panel-head"><div><h2>Matchdays</h2><p class="hint">Every league fixture, home team first.</p></div></div>
+        <div class="panel-head"><div><h2>Matchdays</h2><p class="hint">Every group match, home team first. Each team rests on one matchday.</p></div></div>
         ${items.join('')}
       </section>`;
   }
@@ -440,6 +526,7 @@
         (tm) => `<button class="team-card" data-team="${esc(tm.id)}">
           <span class="badge">${esc(tm.code)}</span>
           <span class="tn">${esc(tm.name)}</span>
+          ${tm.groupName ? `<span class="grp-tag">${esc(tm.groupName)}</span>` : ''}
           <span class="ts ${esc(tm.status.code)}">${esc(tm.status.text)}</span></button>`
       )
       .join('');
@@ -476,7 +563,7 @@
     byId = Object.fromEntries(state.teams.map((t) => [t.id, t]));
     document.title = state.tournament.name;
     renderNav();
-    $('#app').innerHTML = [heroHtml(), registerHtml(), leagueHtml(), knockoutHtml(), matchdaysHtml(), teamsHtml(), historyHtml(), footerHtml()].join('');
+    $('#app').innerHTML = [heroHtml(), registerHtml(), leagueHtml(), groupsHtml(), knockoutHtml(), matchdaysHtml(), teamsHtml(), historyHtml(), footerHtml()].join('');
     if (openTeamId) {
       if (byId[openTeamId]) showTeam(openTeamId);
       else closeTeam();
@@ -490,6 +577,7 @@
     return [
       t.registrationOpen ? ['register', 'Register'] : null,
       ['table', 'League table'],
+      state.groups && state.groups.length ? ['groups', 'Groups'] : null,
       started ? ['knockout', 'Knockouts'] : null,
       started ? ['matchdays', 'Matchdays'] : null,
       ['teams', 'Teams'],
@@ -517,6 +605,7 @@
   function sections() {
     const t = state.tournament;
     const list = [{ label: 'League table', go: 'table' }];
+    (state.groups || []).forEach((g) => list.push({ label: g.name, go: 'grp-' + g.index }));
     if (t.status !== 'registration') {
       list.push({ label: 'Knockout stage', go: 'knockout' });
       ['playoff', 'qf', 'sf', 'final'].forEach((st) => list.push({ label: TS.STAGE_LABEL[st], go: 'ko-' + st }));
@@ -535,7 +624,7 @@
     const matches = state.matches
       .filter((m) => {
         const h = byId[m.home], a = byId[m.away];
-        const hay = [h && h.name, h && h.code, a && a.name, a && a.code, stageText(m)].filter(Boolean).join(' ').toLowerCase();
+        const hay = [h && h.name, h && h.code, a && a.name, a && a.code, stageText(m), m.groupName].filter(Boolean).join(' ').toLowerCase();
         return hay.includes(needle);
       })
       .slice(0, 8);
@@ -551,7 +640,7 @@
     const parts = [];
     if (res.teams.length) {
       parts.push('<p class="sr-h">Teams</p>' + res.teams.map((t) =>
-        `<button class="sr-item" role="option" data-sr="team" data-id="${esc(t.id)}"><span class="crest">${esc(t.code)}</span><span class="sr-t">${esc(t.name)}<small>${esc(t.status.text)}</small></span></button>`).join(''));
+        `<button class="sr-item" role="option" data-sr="team" data-id="${esc(t.id)}"><span class="crest">${esc(t.code)}</span><span class="sr-t">${esc(t.name)}<small>${esc((t.groupName ? t.groupName + ', ' : '') + t.status.text)}</small></span></button>`).join(''));
     }
     if (res.matches.length) {
       parts.push('<p class="sr-h">Matches</p>' + res.matches.map((m) => {
@@ -644,6 +733,14 @@
     </li>`;
   }
 
+  function groupLine(id) {
+    const tm = byId[id];
+    if (!tm || !tm.groupName || !state.groups) return '';
+    const g = state.groups[tm.group];
+    const row = g && g.standings.find((r) => r.teamId === id);
+    return `<br><span class="ts">${esc(tm.groupName)}${row && state.tournament.status !== 'registration' ? `, ${ordinal(row.rank)} in the group` : ''}</span>`;
+  }
+
   function showTeam(id) {
     const tm = byId[id];
     if (!tm) return;
@@ -658,7 +755,7 @@
           <div><dt>Played</dt><dd>${row.played}</dd></div><div><dt>W / D / L</dt><dd>${row.won} / ${row.drawn} / ${row.lost}</dd></div>
           <div><dt>Goals</dt><dd>${row.gf} : ${row.ga}</dd></div><div><dt>Goal diff.</dt><dd>${TS.signed(row.gd)}</dd></div>
         </dl>
-        ${row.form.length ? `<p class="form-line">Recent form ${row.form.map((f) => `<span class="res r-${f}">${f}</span>`).join('')}</p>` : ''}`
+        <p class="form-line">Last 5 matches ${formHtml(row.form)}</p>`
       : '<p class="hint">Standings appear once the league phase starts.</p>';
 
     $('#modal-root').innerHTML = `
@@ -666,7 +763,8 @@
         <div class="modal" role="dialog" aria-modal="true" aria-label="${esc(tm.name)}">
           <button class="x" data-close aria-label="Close">×</button>
           <div class="modal-head"><span class="badge big">${esc(tm.code)}</span>
-            <div><h2>${esc(tm.name)}</h2><span class="ts ${esc(tm.status.code)}">${esc(tm.status.text)}</span></div></div>
+            <div><h2>${esc(tm.name)}</h2><span class="ts ${esc(tm.status.code)}">${esc(tm.status.text)}</span>
+              ${groupLine(id)}</div></div>
           ${stats}
           <h3>Upcoming</h3>
           ${next.length ? `<ul class="mlist">${next.map((m) => matchLine(m, id)).join('')}</ul>` : '<p class="hint">No upcoming matches.</p>'}

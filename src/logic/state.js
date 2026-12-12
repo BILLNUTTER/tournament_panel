@@ -23,7 +23,10 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
         new Date(a.approvedAt || a.createdAt || 0) - new Date(b.approvedAt || b.createdAt || 0) ||
         a.name.localeCompare(b.name)
     );
-  const roster = approved.map((t, i) => ({ id: t.id, name: t.name, code: t.code, order: i }));
+  const roster = approved.map((t, i) => ({
+    id: t.id, name: t.name, code: t.code, order: i, group: Number.isInteger(t.group) ? t.group : null,
+  }));
+  const groupCount = Math.max(1, Math.round(settings.requiredTeams / F.GROUP_SIZE));
 
   const started = settings.status !== 'registration';
   const ms = matches
@@ -39,6 +42,8 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
 
   const league = ms.filter((m) => m.stage === 'league');
   const standings = T.computeStandings(roster, league);
+  const groupTables = T.computeGroupStandings(roster, league, groupCount);
+  const groupOf = Object.fromEntries(roster.map((t) => [t.id, t.group]));
   const leagueDone = T.isLeagueComplete(league);
   const ctx = { started, leagueDone, standings, matches: ms };
 
@@ -54,6 +59,8 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
       approvedCount: approved.length,
       registrationOpen: settings.status === 'registration' && approved.length < settings.requiredTeams,
       demo: approved.some((t) => t.isSample),
+      groupCount,
+      groupSize: F.GROUP_SIZE,
       leagueRounds: rounds,
       leagueTotal: league.length,
       leagueDone,
@@ -62,15 +69,28 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
       directSpots: F.DIRECT,
       playoffLast: F.PLAYOFF_LAST,
     },
-    teams: roster.map((t) => ({ id: t.id, name: t.name, code: t.code, status: T.teamStatus(t.id, ctx) })),
+    teams: roster.map((t) => ({
+      id: t.id, name: t.name, code: t.code, group: t.group,
+      groupName: t.group === null ? null : F.groupName(t.group), status: T.teamStatus(t.id, ctx),
+    })),
+    groups: groupTables.map((rows, g) => ({
+      index: g,
+      name: F.groupName(g),
+      standings: rows.map((r) => ({
+        teamId: r.teamId, rank: r.rank, played: r.played, won: r.won, drawn: r.drawn, lost: r.lost,
+        gf: r.gf, ga: r.ga, gd: r.gd, points: r.points, form: r.form.slice(-5),
+      })),
+    })),
     standings: standings.map((r) => ({
-      teamId: r.teamId, rank: r.rank, played: r.played, won: r.won, drawn: r.drawn, lost: r.lost,
+      teamId: r.teamId, rank: r.rank, group: groupOf[r.teamId], played: r.played, won: r.won, drawn: r.drawn, lost: r.lost,
       gf: r.gf, ga: r.ga, gd: r.gd, points: r.points, zone: started ? r.zone : null, form: r.form.slice(-5),
     })),
     matches: ms.map((m) => {
       const def = F.SLOT_DEFS[m.slot];
       return {
         id: m.id, stage: m.stage, round: m.round || 0, order: m.order || 0, slot: m.slot,
+        group: Number.isInteger(m.group) ? m.group : null,
+        groupName: Number.isInteger(m.group) ? F.groupName(m.group) : null,
         home: m.home, away: m.away, homeScore: m.homeScore, awayScore: m.awayScore,
         penWinner: m.penWinner, played: T.isPlayed(m), winner: T.winnerOf(m),
         homeLabel: def ? F.sourceLabel(def.home) : null,
@@ -87,6 +107,7 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
       .map((t) => ({
         id: t.id, name: t.name, code: t.code, ownerName: t.ownerName, whatsapp: t.whatsapp,
         status: t.status, createdAt: t.createdAt, isSample: !!t.isSample,
+        groupName: t.status === 'approved' && Number.isInteger(t.group) ? F.groupName(t.group) : null,
       }));
     out.sampleTeams = SAMPLE_TEAMS.map((s) => ({
       ...s,

@@ -21,7 +21,7 @@ Edit `.env` (a copy of `.env.example` is already there):
 | `MONGODB_URI` | Atlas connection string |
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | Admin login |
 | `SESSION_SECRET` | Long random text that signs admin sessions |
-| `REQUIRED_TEAMS` | Starting value for the number of teams (even, 12 to 36, default 20). The admin changes it in the Admin page |
+| `REQUIRED_TEAMS` | Starting value for the number of teams (15, 20, 25, 30, 35 or 40; default 20). The admin changes it in the Admin page |
 | `DEFAULT_TOURNAMENT_NAME` | Name used until the admin sets one |
 | `PORT` | Default 3000 |
 
@@ -38,23 +38,25 @@ npm start
 **Registration**: name, WhatsApp number, team name and short code (2 to 4 characters, e.g. MUN). Team names, codes
 and WhatsApp numbers must be unique. Registrations wait in the admin page; WhatsApp numbers are never shown publicly.
 
-**Number of teams**: the admin picks it in Admin > Tournament (any even number from 12 to 36, so fixtures and stages always work out). Approved teams appear on the public page. When that many teams are approved, registration closes
-and the admin can press **Start tournament**.
+**Number of teams**: the admin picks it in Admin > Tournament setup: 15, 20, 25, 30, 35 or 40 teams (3 to 8 groups of 5), so groups are always full.
+Approved teams appear on the public page. When that many teams are approved, registration closes and the admin can press **Start tournament**.
 
-**League phase**: the system draws 8 matchdays. Every team plays 8 different opponents, 4 at home and 4 away.
-Win 3 points, draw 1, loss 0. Table order: points, goal difference, goals scored, then approval order.
+**Groups (league phase)**: when a registration is approved, the system puts the team into a group automatically (groups of 5, filled evenly,
+random among the emptiest groups). With 20 teams that is 4 groups of 5. Every team plays the other 4 teams in its group once
+(2 at home, 2 away), over 5 matchdays, resting one matchday. As soon as the group matches are played, the group tables and the overall
+league table (all teams ranked together by points, goal difference, goals scored, then approval order) update by themselves.
 
-**Automatic qualification** (after the last league score is entered):
+**Automatic qualification** (after the last group match is entered, using the overall league table):
 - 1st to 4th go straight to the quarter-finals.
 - 5th to 12th play single-match playoffs: 5v12, 6v11, 7v10, 8v9.
 - 13th to 20th are eliminated.
-- With 12 teams nobody is eliminated in the league phase; with more, everyone below 12th is out.
+- With 15 teams the bottom 3 are out; with 20 the bottom 8; and so on (everyone below 12th).
 - Quarter-finals: 1st vs winner 8v9, 2nd vs winner 7v10, 3rd vs winner 6v11, 4th vs winner 5v12.
 - Semi-finals: QF1 winner vs QF4 winner, QF2 winner vs QF3 winner. Then the final.
 - Knockout matches cannot end level: if the score is a draw, the admin picks the penalty winner.
 - Editing or clearing a score re-seeds everything that depends on it, and resets those dependent matches.
 
-**Public page**: a live-score style league table (rows 1 to N, filled in as teams join, colour coded, with form), knockout tables, every matchday, and all teams, plus Past tournaments. Tap a team to see its
+**Public page**: a Christmas sports theme (pitch green, red and gold, string lights, swinging baubles and falling snow; the snowflake button in the top bar turns snow off, and it is off automatically for people who prefer reduced motion). It shows a live-score style league table (rows 1 to N, filled in as teams join, colour coded, with form), knockout tables, group tables, every matchday, and all teams, plus Past tournaments. Tap a team to see its
 standing and finished/upcoming fixtures. Every table has a **Download PNG** button, and every image carries a faint
 "Nutterx Technologies" watermark and the tournament name. The page refreshes itself every 20 seconds.
 The app never uses browser pop-up alerts: confirmations are in-page overlays and results are shown as toasts.

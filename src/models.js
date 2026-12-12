@@ -24,6 +24,7 @@ const teamSchema = new Schema(
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
     approvedAt: Date,
     isSample: { type: Boolean, default: false },
+    group: { type: Number, default: null }, // league-phase group index (0 = Group A), set automatically on approval
   },
   { timestamps: true }
 );
@@ -33,6 +34,7 @@ const matchSchema = new Schema({
   round: { type: Number, default: 0 },
   order: { type: Number, default: 0 },
   slot: { type: String, required: true, unique: true },
+  group: { type: Number, default: null },
   home: { type: Schema.Types.ObjectId, ref: 'Team', default: null },
   away: { type: Schema.Types.ObjectId, ref: 'Team', default: null },
   homeScore: { type: Number, default: null },

@@ -62,6 +62,19 @@ function computeStandings(teams, leagueMatches) {
   return sorted;
 }
 
+/** One table per group, ranked inside the group (no qualification colours). */
+function computeGroupStandings(teams, leagueMatches, groupCount) {
+  const out = [];
+  for (let g = 0; g < groupCount; g++) {
+    const members = teams.filter((t) => t.group === g);
+    const ids = new Set(members.map((t) => t.id));
+    const rows = computeStandings(members, leagueMatches.filter((m) => ids.has(m.home) && ids.has(m.away)));
+    rows.forEach((r) => { r.zone = null; });
+    out.push(rows);
+  }
+  return out;
+}
+
 function isLeagueComplete(leagueMatches) {
   return leagueMatches.length > 0 && leagueMatches.every(isPlayed);
 }
@@ -130,4 +143,4 @@ function teamStatus(teamId, ctx) {
   return { code: 'playing', text: IN_STAGE_TEXT[latest.stage] };
 }
 
-module.exports = { isPlayed, winnerOf, computeStandings, isLeagueComplete, planKnockout, teamStatus };
+module.exports = { isPlayed, winnerOf, computeStandings, computeGroupStandings, isLeagueComplete, planKnockout, teamStatus };

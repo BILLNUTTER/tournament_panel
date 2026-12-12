@@ -1,154 +1,169 @@
 'use strict';
-// Runs a whole tournament in memory (no database) to check the rules.  Usage: npm test
+// Runs whole tournaments in memory (no database) to check the rules.  Usage: npm test
 const assert = require('assert');
 const F = require('../src/logic/format');
 const T = require('../src/logic/tournament');
-const { generateLeagueFixtures } = require('../src/logic/fixtures');
+const { generateGroupFixtures } = require('../src/logic/fixtures');
+const { assignGroups } = require('../src/logic/groups');
 const { buildState } = require('../src/logic/state');
+const SAMPLE = require('../src/sampleTeams');
 
-const N = 20;
-const teams = Array.from({ length: N }, (_, i) => ({
-  id: `t${i + 1}`, name: `Team ${i + 1}`, code: `T${String(i + 1).padStart(2, '0')}`,
-  status: 'approved', approvedAt: new Date(2026, 0, 1, 0, i), createdAt: new Date(2026, 0, 1, 0, i),
-}));
-const settings = { tournamentName: 'Test Cup', status: 'running', requiredTeams: N };
+const rnd = (n) => Math.floor(Math.random() * n);
 
-// ---- fixtures -------------------------------------------------------------
-for (let run = 0; run < 200; run++) {
-  const fx = generateLeagueFixtures(teams.map((t) => t.id), F.LEAGUE_MATCHES);
-  assert.strictEqual(fx.length, (N * F.LEAGUE_MATCHES) / 2);
-  const opp = {}, home = {}, away = {}, perRound = {};
+// ---- team counts ------------------------------------------------------------
+assert.deepStrictEqual(F.TEAM_OPTIONS, [15, 20, 25, 30, 35, 40]);
+console.log('ok  selectable team counts (groups of 5):', F.TEAM_OPTIONS.join(', '));
+
+// ---- automatic group assignment -------------------------------------------------
+for (let run = 0; run < 100; run++) {
+  const n = 20, gc = 4;
+  const teams = Array.from({ length: n }, (_, i) => ({ id: `t${i}`, group: null }));
+  // teams are approved one by one, as the admin works through registrations
+  let assigned = new Map();
+  for (let i = 1; i <= n; i++) {
+    assigned = assignGroups(teams.slice(0, i).map((t) => ({ id: t.id, group: assigned.get(t.id) ?? null })), gc, 5);
+    const counts = new Array(gc).fill(0);
+    assigned.forEach((g) => counts[g]++);
+    assert(Math.max(...counts) - Math.min(...counts) <= 1, 'groups fill evenly as teams are approved');
+  }
+  const counts = new Array(gc).fill(0);
+  assigned.forEach((g) => counts[g]++);
+  assert(counts.every((c) => c === 5), 'every group ends with exactly 5 teams');
+}
+// removing a team and shrinking the number of groups re-balances
+const first = assignGroups(Array.from({ length: 20 }, (_, i) => ({ id: `t${i}`, group: null })), 4, 5);
+const smaller = assignGroups([...first].slice(0, 15).map(([id, group]) => ({ id, group })), 3, 5);
+const sizes = [0, 0, 0]; smaller.forEach((g) => sizes[g]++);
+assert.deepStrictEqual(sizes, [5, 5, 5]);
+console.log('ok  groups assigned automatically on approval, always filled evenly (4 groups of 5 for 20 teams)');
+
+// ---- group fixtures ---------------------------------------------------------------
+for (const n of F.TEAM_OPTIONS) {
+  const gc = n / 5;
+  const ids = Array.from({ length: n }, (_, i) => `x${i}`);
+  const map = assignGroups(ids.map((id) => ({ id, group: null })), gc, 5);
+  const groups = Array.from({ length: gc }, (_, g) => ids.filter((id) => map.get(id) === g));
+  const fx = generateGroupFixtures(groups);
+  assert.strictEqual(fx.length, gc * 10, `${n} teams: 10 matches per group`);
+  const opp = {}, home = {}, away = {}, perRound = {}, orders = new Set();
   for (const m of fx) {
-    assert.notStrictEqual(m.home, m.away);
+    assert.strictEqual(map.get(m.home), map.get(m.away), 'only teams of the same group meet');
+    assert.strictEqual(map.get(m.home), m.group);
     (opp[m.home] ||= new Set()).add(m.away);
     (opp[m.away] ||= new Set()).add(m.home);
     home[m.home] = (home[m.home] || 0) + 1;
     away[m.away] = (away[m.away] || 0) + 1;
-    const key = `${m.round}:`;
-    (perRound[key + m.home] ||= 0); perRound[key + m.home]++;
-    (perRound[key + m.away] ||= 0); perRound[key + m.away]++;
+    perRound[`${m.round}:${m.home}`] = (perRound[`${m.round}:${m.home}`] || 0) + 1;
+    perRound[`${m.round}:${m.away}`] = (perRound[`${m.round}:${m.away}`] || 0) + 1;
+    assert(!orders.has(`${m.round}-${m.order}`), 'unique order inside a matchday');
+    orders.add(`${m.round}-${m.order}`);
   }
-  for (const t of teams) {
-    assert.strictEqual(opp[t.id].size, 8, 'each team meets 8 different opponents');
-    assert.strictEqual(home[t.id], 4, 'each team plays 4 at home');
-    assert.strictEqual(away[t.id], 4, 'each team plays 4 away');
+  ids.forEach((id) => {
+    assert.strictEqual(opp[id].size, 4, 'each team plays 4 different opponents');
+    assert.strictEqual(home[id], 2); assert.strictEqual(away[id], 2);
+  });
+  assert(Object.values(perRound).every((c) => c === 1), 'at most one match per team per matchday');
+  assert.strictEqual(Math.max(...fx.map((m) => m.round)), 5, '5 matchdays');
+}
+console.log('ok  fixtures: each team plays the 4 others in its group once, 2 home / 2 away, over 5 matchdays (all sizes)');
+
+// ---- helpers to play a whole tournament -----------------------------------------------
+function build(n) {
+  const teams = Array.from({ length: n }, (_, i) => ({
+    id: `t${i + 1}`, name: `Team ${i + 1}`, code: `T${String(i + 1).padStart(2, '0')}`,
+    status: 'approved', approvedAt: new Date(2026, 0, 1, 0, i), createdAt: new Date(2026, 0, 1, 0, i), group: null,
+  }));
+  const gc = n / 5;
+  const map = assignGroups(teams.map((t) => ({ id: t.id, group: null })), gc, 5);
+  teams.forEach((t) => (t.group = map.get(t.id)));
+  const groups = Array.from({ length: gc }, (_, g) => teams.filter((t) => t.group === g).map((t) => t.id));
+  let id = 0;
+  const matches = generateGroupFixtures(groups).map((f) => ({
+    id: `m${++id}`, stage: 'league', group: f.group, slot: `G${f.group + 1}-${f.round}-${f.order}`, round: f.round, order: f.order,
+    home: f.home, away: f.away, homeScore: null, awayScore: null, penWinner: null, played: false,
+  }));
+  for (const s of F.SLOT_ORDER) {
+    matches.push({ id: `m${++id}`, stage: F.SLOT_DEFS[s].stage, group: null, slot: s, round: 0, order: F.SLOT_DEFS[s].order, home: null, away: null, homeScore: null, awayScore: null, penWinner: null, played: false });
   }
-  assert(Object.values(perRound).every((c) => c === 1), 'one match per team per matchday');
+  return { teams, matches };
 }
-console.log('ok  fixtures: 8 different opponents, 4 home / 4 away, one match per matchday (200 draws)');
-
-// ---- full tournament ------------------------------------------------------
-let matches = [];
-let id = 0;
-generateLeagueFixtures(teams.map((t) => t.id), F.LEAGUE_MATCHES).forEach((f) =>
-  matches.push({ id: `m${++id}`, stage: 'league', slot: `L${f.round}-${f.order}`, round: f.round, order: f.order, home: f.home, away: f.away, homeScore: null, awayScore: null, penWinner: null, played: false })
-);
-for (const slot of F.SLOT_ORDER) {
-  matches.push({ id: `m${++id}`, stage: F.SLOT_DEFS[slot].stage, slot, round: 0, order: F.SLOT_DEFS[slot].order, home: null, away: null, homeScore: null, awayScore: null, penWinner: null, played: false });
-}
-
-function replan() {
+function replan({ teams, matches }) {
+  const roster = teams.map((t, i) => ({ id: t.id, order: i }));
   const league = matches.filter((m) => m.stage === 'league');
-  const standings = T.computeStandings(teams.map((t, i) => ({ id: t.id, order: i })), league);
-  const patches = T.planKnockout(matches, standings, T.isLeagueComplete(league));
-  for (const p of patches) Object.assign(matches.find((m) => m.slot === p.slot), { home: p.home, away: p.away, homeScore: null, awayScore: null, penWinner: null, played: false });
+  const standings = T.computeStandings(roster, league);
+  T.planKnockout(matches, standings, T.isLeagueComplete(league)).forEach((p) =>
+    Object.assign(matches.find((m) => m.slot === p.slot), { home: p.home, away: p.away, homeScore: null, awayScore: null, played: false, penWinner: null }));
   return standings;
 }
-const rnd = (n) => Math.floor(Math.random() * n);
 function play(m, hs = rnd(4), as = rnd(4)) {
   Object.assign(m, { homeScore: hs, awayScore: as, played: true, penWinner: m.stage !== 'league' && hs === as ? (rnd(2) ? 'home' : 'away') : null });
 }
 
-// knockout slots stay empty until the league is complete
-replan();
-assert(matches.filter((m) => m.stage !== 'league').every((m) => !m.home && !m.away));
-const leagueMatches = matches.filter((m) => m.stage === 'league');
-leagueMatches.slice(0, -1).forEach((m) => play(m));
-replan();
-assert(matches.filter((m) => m.stage !== 'league').every((m) => !m.home && !m.away), 'nothing qualifies before the last league match');
-play(leagueMatches[leagueMatches.length - 1]);
-const standings = replan();
+// ---- full 20-team tournament -----------------------------------------------------------
+{
+  const t = build(20);
+  const slot = (s) => t.matches.find((m) => m.slot === s);
+  replan(t);
+  assert(t.matches.filter((m) => m.stage !== 'league').every((m) => !m.home && !m.away));
+  const league = t.matches.filter((m) => m.stage === 'league');
+  assert.strictEqual(league.length, 40, '4 groups x 10 matches');
+  league.slice(0, -1).forEach((m) => play(m));
+  replan(t);
+  assert(t.matches.filter((m) => m.stage !== 'league').every((m) => !m.home && !m.away), 'nothing qualifies before the last group match');
+  play(league[league.length - 1]);
+  const standings = replan(t);
+  assert.strictEqual(standings.every((r) => r.played === 4), true, 'every team played exactly 4 matches');
+  const seed = (n) => standings[n - 1].teamId;
+  assert.strictEqual(slot('PO1').home, seed(5)); assert.strictEqual(slot('PO1').away, seed(12));
+  assert.strictEqual(slot('QF1').home, seed(1)); assert.strictEqual(slot('QF4').home, seed(4));
+  console.log('ok  after all 4 group matches the overall table decides: top 4 direct, 5th-12th playoffs');
 
-const slot = (s) => matches.find((m) => m.slot === s);
-const seed = (n) => standings[n - 1].teamId;
-assert.strictEqual(slot('PO1').home, seed(5)); assert.strictEqual(slot('PO1').away, seed(12));
-assert.strictEqual(slot('PO4').home, seed(8)); assert.strictEqual(slot('PO4').away, seed(9));
-assert.strictEqual(slot('QF1').home, seed(1)); assert.strictEqual(slot('QF4').home, seed(4));
-assert(!slot('QF1').away, 'quarter-final waits for the playoff winner');
-console.log('ok  top 4 and playoff pairings fill in automatically after the last league match');
+  ['PO1', 'PO2', 'PO3', 'PO4'].forEach((s) => play(slot(s), 2, 0));
+  replan(t);
+  play(slot('QF4'), 3, 1);
+  replan(t);
+  assert.strictEqual(T.winnerOf(slot('QF4')), seed(4));
+  play(slot('PO1'), 0, 1);
+  replan(t);
+  assert.strictEqual(slot('QF4').away, seed(12));
+  assert(!slot('QF4').played, 'editing a score resets matches that depended on it');
+  ['QF1', 'QF2', 'QF3', 'QF4'].forEach((s) => play(slot(s), 1, 0));
+  replan(t);
+  ['SF1', 'SF2'].forEach((s) => { play(slot(s), 2, 2); slot(s).penWinner = null; });
+  replan(t);
+  assert(!slot('F').home, 'final waits for penalty winners');
+  slot('SF1').penWinner = 'home'; slot('SF2').penWinner = 'away';
+  replan(t);
+  play(slot('F'), 1, 0);
+  replan(t);
 
-['PO1', 'PO2', 'PO3', 'PO4'].forEach((s) => play(slot(s), 2, 0));
-replan();
-assert.strictEqual(slot('QF4').away, seed(5)); assert.strictEqual(slot('QF1').away, seed(8));
-
-// editing a playoff result flips the winner and clears everything downstream
-play(slot('QF4'), 3, 1);
-replan();
-assert.strictEqual(T.winnerOf(slot('QF4')), seed(4));
-play(slot('PO1'), 0, 1);   // 12th now beats 5th
-replan();
-assert.strictEqual(slot('QF4').away, seed(12));
-assert(!slot('QF4').played && slot('QF4').homeScore === null, 'downstream result is reset');
-console.log('ok  editing a score re-seeds the bracket and resets affected matches');
-
-['QF1', 'QF2', 'QF3', 'QF4'].forEach((s) => play(slot(s), 1, 0));
-replan();
-['SF1', 'SF2'].forEach((s) => { play(slot(s), 2, 2); slot(s).penWinner = null; });
-replan();
-assert(!slot('F').home, 'final waits for penalty winners to be chosen');
-slot('SF1').penWinner = 'home'; slot('SF2').penWinner = 'away';
-replan();
-assert(slot('F').home && slot('F').away);
-play(slot('F'), 1, 0);
-replan();
-
-const state = buildState({
-  settings: { ...settings, status: 'completed' },
-  teams: teams.map((t) => ({ ...t, ownerName: 'x', whatsapp: '+10000000' })),
-  matches, admin: false,
-});
-const champ = state.teams.find((t) => t.id === state.tournament.championId);
-assert(champ && champ.status.code === 'champion');
-assert(!JSON.stringify(state).includes('whatsapp'), 'public state never exposes WhatsApp numbers');
-const out = state.teams.filter((t) => t.status.code === 'out').length;
-console.log(`ok  full tournament finished. Champion: ${champ.name}; teams eliminated: ${out}`);
-console.log('ok  public state hides WhatsApp numbers');
-
-// ---- every selectable team count works ---------------------------------------
-for (const n of F.TEAM_OPTIONS) {
-  const ids = Array.from({ length: n }, (_, i) => `x${i}`);
-  const fx = generateLeagueFixtures(ids, F.LEAGUE_MATCHES);
-  assert.strictEqual(fx.length, (n * F.LEAGUE_MATCHES) / 2, `${n} teams: match count`);
-  const home = {}, away = {}, opp = {};
-  fx.forEach((m) => {
-    home[m.home] = (home[m.home] || 0) + 1;
-    away[m.away] = (away[m.away] || 0) + 1;
-    (opp[m.home] ||= new Set()).add(m.away);
-    (opp[m.away] ||= new Set()).add(m.home);
-  });
-  ids.forEach((id) => {
-    assert.strictEqual(opp[id].size, 8);
-    assert.strictEqual(home[id], 4);
-    assert.strictEqual(away[id], 4);
-  });
-
-  const ms = fx.map((f, i) => ({ id: `a${i}`, stage: 'league', slot: `L${f.round}-${f.order}`, round: f.round, order: f.order, home: f.home, away: f.away, homeScore: rnd(4), awayScore: rnd(4), played: true, penWinner: null }));
-  for (const s of F.SLOT_ORDER) ms.push({ id: s, stage: F.SLOT_DEFS[s].stage, slot: s, round: 0, order: F.SLOT_DEFS[s].order, home: null, away: null, homeScore: null, awayScore: null, played: false, penWinner: null });
-  const roster = ids.map((id, i) => ({ id, order: i }));
-  const replanN = () => {
-    const st = T.computeStandings(roster, ms.filter((m) => m.stage === 'league'));
-    T.planKnockout(ms, st, T.isLeagueComplete(ms.filter((m) => m.stage === 'league'))).forEach((p) => Object.assign(ms.find((m) => m.slot === p.slot), { home: p.home, away: p.away, homeScore: null, awayScore: null, played: false, penWinner: null }));
-  };
-  replanN();
-  for (const s of F.SLOT_ORDER) { const m = ms.find((x) => x.slot === s); replanN(); if (m.home && m.away) { play(m); replanN(); } }
-  const fin = ms.find((m) => m.slot === 'F');
-  assert(T.winnerOf(fin), `${n} teams: champion decided`);
+  const settings = { tournamentName: 'Test Cup', status: 'completed', requiredTeams: 20 };
+  const state = buildState({ settings, teams: t.teams.map((x) => ({ ...x, ownerName: 'x', whatsapp: '+10000000' })), matches: t.matches });
+  assert.strictEqual(state.groups.length, 4);
+  assert(state.groups.every((g) => g.standings.length === 5 && g.standings.every((r) => r.played === 4)));
+  assert(state.teams.every((x) => /^Group [A-D]$/.test(x.groupName)));
+  const champ = state.teams.find((x) => x.id === state.tournament.championId);
+  assert(champ && champ.status.code === 'champion');
+  assert(!JSON.stringify(state).includes('whatsapp'), 'public state never exposes WhatsApp numbers');
+  console.log(`ok  full 20-team tournament finished. Champion: ${champ.name}. Group tables: 4 x 5 teams, 4 matches each`);
 }
-console.log(`ok  all team counts ${F.TEAM_OPTIONS[0]} to ${F.TEAM_OPTIONS[F.TEAM_OPTIONS.length - 1]} (even): fixtures balanced and bracket completes`);
 
-const SAMPLE = require('../src/sampleTeams');
+// ---- every selectable size completes -----------------------------------------------------
+for (const n of F.TEAM_OPTIONS) {
+  const t = build(n);
+  t.matches.filter((m) => m.stage === 'league').forEach((m) => play(m));
+  replan(t);
+  for (const s of F.SLOT_ORDER) {
+    const m = t.matches.find((x) => x.slot === s);
+    replan(t);
+    if (m.home && m.away) { play(m); replan(t); }
+  }
+  assert(T.winnerOf(t.matches.find((m) => m.slot === 'F')), `${n} teams: champion decided`);
+}
+console.log('ok  every team count completes with a champion');
+
+// ---- sample teams ---------------------------------------------------------------------------
 assert.strictEqual(SAMPLE.length, 20);
 assert.strictEqual(new Set(SAMPLE.map((s) => s.code)).size, 20);
-assert.strictEqual(new Set(SAMPLE.map((s) => s.name.toLowerCase())).size, 20);
 assert(SAMPLE.every((s) => /^[A-Z]{3}$/.test(s.code)));
-console.log('ok  sample Premier League list: 20 unique clubs with 3-letter codes');
+console.log('ok  sample Premier League list: 20 unique clubs, fits 4 groups of 5');

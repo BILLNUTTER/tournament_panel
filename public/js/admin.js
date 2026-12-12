@@ -125,10 +125,10 @@
   }
 
   const teamOptions = (selected) =>
-    st.tournament.teamOptions.map((n) => `<option value="${n}"${n === selected ? ' selected' : ''}>${n} teams</option>`).join('');
+    st.tournament.teamOptions.map((n) => `<option value="${n}"${n === selected ? ' selected' : ''}>${n} teams (${n / st.tournament.groupSize} groups of ${st.tournament.groupSize})</option>`).join('');
   const teamById = () => Object.fromEntries(st.teams.map((x) => [x.id, x]));
   const ord = (n) => { const x = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (x[(v - 20) % 10] || x[v] || x[0]); };
-  const stageText = (m) => (m.stage === 'league' ? `Matchday ${m.round}` : TS.slotName(m.slot));
+  const stageText = (m) => (m.stage === 'league' ? `${m.groupName ? m.groupName + ', ' : ''}Matchday ${m.round}` : TS.slotName(m.slot));
 
   // ---------------------------------------------------------------- overview
   function progress() {
@@ -141,7 +141,7 @@
     else if (t.status === 'running') {
       if (!t.leagueDone) {
         const r = Math.min(...league.filter((m) => !m.played).map((m) => m.round));
-        stage = `League phase, matchday ${r} of ${t.leagueRounds}`;
+        stage = `Group stage, matchday ${r} of ${t.leagueRounds}`;
       } else {
         const next = ['playoff', 'qf', 'sf', 'final'].find((s) => ms.some((m) => m.stage === s && !m.played));
         stage = TS.STAGE_LABEL[next] || 'Knockouts';
@@ -190,10 +190,24 @@
           <li class="${done ? 'done' : ''}"><span class="tick" aria-hidden="true">${done ? '✓' : ''}</span><span>${esc(text)}</span>
             <button class="btn small ghost" data-view="${v}">${esc(label)}</button></li>`).join('')}</ul>
       </section>
+      ${groupsPanel()}
       ${pending.length ? `<section class="panel"><h2>Newest registrations</h2>
         ${pending.slice(0, 5).map((r) => `<div class="hist"><div><b>${esc(r.name)}</b> <span class="badge">${esc(r.code)}</span><br><span class="muted">${esc(r.ownerName)}, ${TS.fmtDateTime(r.createdAt)}</span></div>
           <div class="actions"><button class="btn small primary" data-a="approve" data-id="${r.id}">Approve</button><button class="btn small ghost danger" data-a="reject" data-id="${r.id}">Reject</button></div></div>`).join('')}
       </section>` : ''}`;
+  }
+
+  function groupsPanel() {
+    if (!st.groups || !st.groups.length) return '';
+    const teams = teamById();
+    const size = st.tournament.groupSize;
+    return `<section class="panel"><h2>Groups</h2>
+      <p class="hint">Each approved team is placed in a group automatically (groups of ${size}, filled evenly).</p>
+      <div class="group-boxes">${st.groups.map((g) => {
+        const names = g.standings.map((r) => teams[r.teamId] ? teams[r.teamId].name : '');
+        while (names.length < size) names.push(null);
+        return `<div class="group-box"><b>${esc(g.name)}</b><ol>${names.map((n) => (n ? `<li>${esc(n)}</li>` : '<li class="empty-slot">Open place</li>')).join('')}</ol></div>`;
+      }).join('')}</div></section>`;
   }
 
   // ---------------------------------------------------------------- registrations
@@ -211,7 +225,7 @@
          <button class="btn small ghost danger" data-a="delete" data-id="${r.id}">Delete</button>`;
     return `<tr>
       <td><b>${esc(r.name)}</b></td><td><span class="badge">${esc(r.code)}</span></td>
-      <td>${esc(r.ownerName)}</td><td>${contact}</td>
+      <td>${esc(r.ownerName)}</td><td>${r.groupName ? `<span class="grp">${esc(r.groupName.replace('Group ', ''))}</span>` : '<span class="muted">-</span>'}</td><td>${contact}</td>
       <td class="muted">${TS.fmtDateTime(r.createdAt)}</td>
       <td class="actions">${actions}</td></tr>`;
   }
@@ -220,7 +234,7 @@
     if (!rows.length) return '';
     return `<h3>${esc(title)} <span class="count">${rows.length}</span></h3>
       <div class="table-wrap"><table class="grid admin-grid"><thead><tr>
-        <th class="a-left">Team</th><th>Code</th><th class="a-left">Name</th><th class="a-left">WhatsApp</th><th class="a-left">Registered</th><th class="a-left"></th>
+        <th class="a-left">Team</th><th>Code</th><th class="a-left">Name</th><th>Group</th><th class="a-left">WhatsApp</th><th class="a-left">Registered</th><th class="a-left"></th>
       </tr></thead><tbody>${rows.map((r) => regRow(r, started)).join('')}</tbody></table></div>`;
   }
 
@@ -284,7 +298,7 @@
 
       <section class="panel">
         <h2>Number of teams</h2>
-        <p class="hint">Pick how many teams play. Fixtures and stages are worked out for you: 8 league matches each, the top 4 go straight to the quarter-finals, 5th to 12th play the playoffs${out ? `, and the bottom ${out} are eliminated` : ' (with this size nobody is eliminated in the league phase)'}.</p>
+        <p class="hint">Pick how many teams play. Teams are put into groups of ${t.groupSize} automatically as you approve them, and each team plays the other ${t.groupSize - 1} in its group. Then the overall league table decides: the top 4 go straight to the quarter-finals, 5th to 12th play the playoffs${out ? `, and the bottom ${out} are eliminated` : ''}.</p>
         <form class="inline-form" data-form="teams">
           <select name="requiredTeams" ${locked ? 'disabled' : ''}>${teamOptions(t.requiredTeams)}</select>
           <button class="btn primary" type="submit" ${locked ? 'disabled' : ''}>Save</button>
@@ -418,9 +432,16 @@
           <td class="a-right">${esc(nameOf(m, 'home'))}</td><td><b>${m.played ? `${m.homeScore} – ${m.awayScore}` : 'v'}</b></td><td class="a-left">${esc(nameOf(m, 'away'))}</td>
           <td class="a-left winner">${m.winner && teams[m.winner] ? esc(teams[m.winner].name) + (m.penWinner ? ' (pens)' : '') : ''}</td></tr>`).join('')}
       </tbody></table></div>`).join('');
+    const groupTables = (st.groups || []).map((g) => `
+      <h3>${esc(g.name)}</h3>
+      <div class="table-wrap"><table class="grid"><thead><tr><th>#</th><th class="a-left">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>
+        ${g.standings.map((r) => `<tr><td>${r.rank}</td><td class="a-left"><b>${esc(teams[r.teamId].name)}</b></td><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${TS.signed(r.gd)}</td><td><b>${r.points}</b></td></tr>`).join('')}
+      </tbody></table></div>`).join('');
     return `
       <section class="panel"><h2>League table</h2>
         <p class="hint">${t.leagueDone ? 'League phase finished.' : 'Colours show where each place leads once the league phase is over.'} This is what the public sees.</p>${table}</section>
+      <section class="panel"><h2>Groups</h2>
+        <p class="hint">Each team plays the other ${t.groupSize - 1} in its group. Group results feed the league table above.</p>${groupTables}</section>
       <section class="panel"><h2>Knockout bracket</h2>
         <p class="hint">Teams fill in automatically from the results. Go to Scores to enter or correct a result.</p>${ko}</section>`;
   }

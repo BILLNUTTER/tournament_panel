@@ -3,15 +3,18 @@ const config = require('./config');
 const { Settings, Team, Match, Archive } = require('./models');
 const F = require('./logic/format');
 const T = require('./logic/tournament');
-const { generateLeagueFixtures } = require('./logic/fixtures');
+const { generateGroupFixtures } = require('./logic/fixtures');
+const { assignGroups } = require('./logic/groups');
 const { buildState } = require('./logic/state');
 
 const plainTeam = (t) => ({
   id: String(t._id), name: t.name, code: t.code, ownerName: t.ownerName, whatsapp: t.whatsapp,
   status: t.status, approvedAt: t.approvedAt, createdAt: t.createdAt, isSample: !!t.isSample,
+  group: Number.isInteger(t.group) ? t.group : null,
 });
 const plainMatch = (m) => ({
   id: String(m._id), stage: m.stage, round: m.round, order: m.order, slot: m.slot,
+  group: Number.isInteger(m.group) ? m.group : null,
   home: m.home ? String(m.home) : null, away: m.away ? String(m.away) : null,
   homeScore: m.homeScore ?? null, awayScore: m.awayScore ?? null,
   penWinner: m.penWinner || null, played: !!m.played,
@@ -31,6 +34,10 @@ async function getSettings() {
       tournamentName: config.defaultTournamentName,
       requiredTeams: config.requiredTeams, // only the starting value; the admin chooses it afterwards
     });
+  } else if (s.status === 'registration' && !F.TEAM_OPTIONS.includes(s.requiredTeams)) {
+    // a size saved by an older version that does not fit groups of 5
+    s.requiredTeams = config.requiredTeams;
+    await s.save();
   }
   return s;
 }
@@ -99,11 +106,17 @@ async function startTournament() {
   if (approved.length !== settings.requiredTeams) {
     throw httpError(400, `You need exactly ${settings.requiredTeams} approved teams to start (you have ${approved.length}).`);
   }
+  await rebalanceGroups();
+  const grouped = await Team.find({ status: 'approved' }).sort({ approvedAt: 1 }).lean();
+  const groupCount = settings.requiredTeams / F.GROUP_SIZE;
+  const groups = Array.from({ length: groupCount }, (_, g) => grouped.filter((t) => t.group === g).map((t) => String(t._id)));
+  if (groups.some((g) => g.length !== F.GROUP_SIZE)) throw httpError(400, 'The groups are not full yet. Please try again.');
   await Match.deleteMany({});
 
-  const fixtures = generateLeagueFixtures(approved.map((t) => String(t._id)), F.LEAGUE_MATCHES);
+  const fixtures = generateGroupFixtures(groups);
   const docs = fixtures.map((f) => ({
-    stage: 'league', round: f.round, order: f.order, slot: `L${f.round}-${f.order}`, home: f.home, away: f.away,
+    stage: 'league', group: f.group, round: f.round, order: f.order, slot: `G${f.group + 1}-${f.round}-${f.order}`,
+    home: f.home, away: f.away,
   }));
   for (const slot of F.SLOT_ORDER) {
     docs.push({ stage: F.SLOT_DEFS[slot].stage, round: 0, order: F.SLOT_DEFS[slot].order, slot, home: null, away: null });
@@ -114,6 +127,21 @@ async function startTournament() {
   settings.startedAt = new Date();
   settings.completedAt = undefined;
   await settings.save();
+}
+
+/**
+ * Keeps every approved team in a group (groups of 5, filled evenly and at random).
+ * Call after anything that changes who is approved or how many groups there are.
+ */
+async function rebalanceGroups() {
+  const settings = await getSettings();
+  const groupCount = settings.requiredTeams / F.GROUP_SIZE;
+  const approved = await Team.find({ status: 'approved' }).sort({ approvedAt: 1 }).lean();
+  const map = assignGroups(approved.map((t) => ({ id: String(t._id), group: Number.isInteger(t.group) ? t.group : null })), groupCount, F.GROUP_SIZE);
+  const ops = approved
+    .filter((t) => map.get(String(t._id)) !== (Number.isInteger(t.group) ? t.group : null))
+    .map((t) => ({ updateOne: { filter: { _id: t._id }, update: { $set: { group: map.get(String(t._id)) } } } }));
+  if (ops.length) await Team.bulkWrite(ops);
 }
 
 /** Saves the current tournament (public data only, no phone numbers) to history. */
@@ -147,4 +175,4 @@ async function startFresh({ tournamentName, requiredTeams, keepPrevious }) {
   return { archived };
 }
 
-module.exports = { getSettings, getState, getArchiveList, recompute, startTournament, startFresh, httpError };
+module.exports = { getSettings, getState, getArchiveList, recompute, rebalanceGroups, startTournament, startFresh, httpError };

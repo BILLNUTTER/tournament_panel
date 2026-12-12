@@ -14,7 +14,7 @@ if (missing.length) {
 
 const requiredTeams = parseInt(process.env.REQUIRED_TEAMS || '20', 10);
 if (!F.TEAM_OPTIONS.includes(requiredTeams)) {
-  console.error(`\n[config] REQUIRED_TEAMS must be an even number from ${F.MIN_TEAMS} to ${F.MAX_TEAMS} (default 20). The admin can change it later.\n`);
+  console.error(`\n[config] REQUIRED_TEAMS must be one of ${F.TEAM_OPTIONS.join(', ')} (groups of 5; default 20). The admin can change it later.\n`);
   process.exit(1);
 }
 
