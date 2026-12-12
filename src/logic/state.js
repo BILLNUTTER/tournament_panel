@@ -25,6 +25,7 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
     );
   const roster = approved.map((t, i) => ({
     id: t.id, name: t.name, code: t.code, order: i, group: Number.isInteger(t.group) ? t.group : null,
+    phone: t.isSample ? null : t.whatsapp || null, countryIso: t.isSample ? null : t.countryIso || null,
   }));
   const groupCount = Math.max(1, Math.round(settings.requiredTeams / F.GROUP_SIZE));
 
@@ -70,7 +71,7 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
       playoffLast: F.PLAYOFF_LAST,
     },
     teams: roster.map((t) => ({
-      id: t.id, name: t.name, code: t.code, group: t.group,
+      id: t.id, name: t.name, code: t.code, group: t.group, phone: t.phone, countryIso: t.countryIso,
       groupName: t.group === null ? null : F.groupName(t.group), status: T.teamStatus(t.id, ctx),
     })),
     groups: groupTables.map((rows, g) => ({
@@ -106,7 +107,7 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
       .map((t) => ({
         id: t.id, name: t.name, code: t.code, ownerName: t.ownerName, whatsapp: t.whatsapp,
-        status: t.status, createdAt: t.createdAt, isSample: !!t.isSample,
+        status: t.status, createdAt: t.createdAt, isSample: !!t.isSample, countryIso: t.countryIso || null,
         groupName: t.status === 'approved' && Number.isInteger(t.group) ? F.groupName(t.group) : null,
       }));
     out.sampleTeams = SAMPLE_TEAMS.map((s) => ({

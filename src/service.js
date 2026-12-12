@@ -8,7 +8,7 @@ const { assignGroups } = require('./logic/groups');
 const { buildState } = require('./logic/state');
 
 const plainTeam = (t) => ({
-  id: String(t._id), name: t.name, code: t.code, ownerName: t.ownerName, whatsapp: t.whatsapp,
+  id: String(t._id), name: t.name, code: t.code, ownerName: t.ownerName, whatsapp: t.whatsapp, countryIso: t.countryIso || null,
   status: t.status, approvedAt: t.approvedAt, createdAt: t.createdAt, isSample: !!t.isSample,
   group: Number.isInteger(t.group) ? t.group : null,
 });
@@ -148,6 +148,8 @@ async function rebalanceGroups() {
 async function archiveCurrent() {
   const state = await getState();
   delete state.archives;
+  // phone numbers are not kept in History
+  state.teams.forEach((t) => { t.phone = null; t.countryIso = null; });
   const champ = state.teams.find((t) => t.id === state.tournament.championId);
   await Archive.create({
     name: state.tournament.name,

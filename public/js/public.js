@@ -13,6 +13,9 @@
   TS.initPublic = async function () {
     document.body.classList.add('public');
     bindSearch();
+    TS.bindPhone();
+    TS.onCountries(() => { if (state) render(); });
+    TS.loadCountries();
     TS.initSnow();
 
     document.addEventListener('click', (e) => {
@@ -446,11 +449,12 @@
         <p class="hint">Fill in the form. The admin reviews every registration, and approved teams appear on this page.</p></div></div>
         <form id="register-form" class="form" autocomplete="off" novalidate>
           <label>Your name<input name="ownerName" maxlength="40" required placeholder="Full name"></label>
-          <label>WhatsApp number<input name="whatsapp" inputmode="tel" required placeholder="+countrycode number">
-            <small>Only the admin can see this.</small></label>
           <label>Team name<input name="teamName" maxlength="40" required placeholder="e.g. Manchester United"></label>
           <label>Short code<input name="teamCode" maxlength="4" required placeholder="e.g. MUN">
             <small>2 to 4 letters or numbers.</small></label>
+          ${TS.phoneFieldHtml()}
+          <label class="check wide"><input type="checkbox" name="consent">
+            <span>I agree that my WhatsApp number is shown on my team's public profile, so opponents can message me about matches.</span></label>
           <div class="form-actions"><button class="btn primary" type="submit">Register team</button>
           <p class="form-msg" role="alert"></p></div>
         </form>
@@ -527,7 +531,8 @@
           <span class="badge">${esc(tm.code)}</span>
           <span class="tn">${esc(tm.name)}</span>
           ${tm.groupName ? `<span class="grp-tag">${esc(tm.groupName)}</span>` : ''}
-          <span class="ts ${esc(tm.status.code)}">${esc(tm.status.text)}</span></button>`
+          <span class="ts ${esc(tm.status.code)}">${esc(tm.status.text)}</span>
+          ${tm.phone ? `<span class="tphone">${TS.flag(phoneIso(tm))}${esc(TS.formatPhone(tm.phone, tm.countryIso))}</span>` : ''}</button>`
       )
       .join('');
     const empty = Array.from({ length: Math.max(0, t.requiredTeams - state.teams.length) }, () => '<div class="team-card ghost"><span class="badge">---</span><span class="tn">Open place</span></div>');
@@ -563,7 +568,10 @@
     byId = Object.fromEntries(state.teams.map((t) => [t.id, t]));
     document.title = state.tournament.name;
     renderNav();
+    const kept = captureForm();
     $('#app').innerHTML = [heroHtml(), registerHtml(), leagueHtml(), groupsHtml(), knockoutHtml(), matchdaysHtml(), teamsHtml(), historyHtml(), footerHtml()].join('');
+    restoreForm(kept);
+    TS.syncCountryButton();
     if (openTeamId) {
       if (byId[openTeamId]) showTeam(openTeamId);
       else closeTeam();
@@ -720,7 +728,39 @@
     });
   }
 
+  function captureForm() {
+    const f = document.getElementById('register-form');
+    if (!f) return null;
+    const e = f.elements;
+    return { ownerName: e.ownerName.value, phone: e.phone.value, teamName: e.teamName.value, teamCode: e.teamCode.value, consent: e.consent.checked };
+  }
+
+  function restoreForm(v) {
+    const f = document.getElementById('register-form');
+    if (!f || !v) return;
+    const e = f.elements;
+    e.ownerName.value = v.ownerName; e.phone.value = v.phone; e.teamName.value = v.teamName; e.teamCode.value = v.teamCode; e.consent.checked = v.consent;
+  }
+
   // ---------------------------------------------------------------- team sheet
+  const phoneIso = (tm) => (TS.countryByIso(tm.countryIso) || TS.countryByNumber(tm.phone) || {}).iso;
+
+  function contactHtml(tm) {
+    if (!tm.phone) return '';
+    const text = `Hi ${tm.name}, I found you on ${state.tournament.name}.`;
+    return `<div class="contact">
+      <span class="contact-l">${TS.flag(phoneIso(tm))}<b>${esc(TS.formatPhone(tm.phone, tm.countryIso))}</b></span>
+      <a class="btn small wa" href="${esc(TS.waLink(tm.phone, text))}" target="_blank" rel="noopener">Message on WhatsApp</a></div>`;
+  }
+
+  function oppPhoneHtml(m, id) {
+    const opp = byId[m.home === id ? m.away : m.home];
+    if (!opp || !opp.phone) return '';
+    const text = `Hi ${opp.name}, this is about our ${state.tournament.name} match (${stageText(m)}).`;
+    return `<a class="opp-phone" href="${esc(TS.waLink(opp.phone, text))}" target="_blank" rel="noopener" title="Open a WhatsApp chat with ${esc(opp.name)}">
+      ${TS.flag(phoneIso(opp))}<span>${esc(TS.formatPhone(opp.phone, opp.countryIso))}</span><em>Message ${esc(opp.name)}</em></a>`;
+  }
+
   function matchLine(m, id) {
     const res = m.played ? resultFor(m, id) : '';
     const h = side(m, 'home'), a = side(m, 'away');
@@ -730,6 +770,7 @@
         <b>${m.played ? `${m.homeScore} – ${m.awayScore}` : 'v'}</b>
         <span class="${m.away === id ? 'me' : ''}${a.cls ? ' tbd' : ''}">${esc(a.t)}</span></span>
       ${res ? `<span class="res r-${res}">${res}</span>` : '<span class="res"></span>'}
+      ${oppPhoneHtml(m, id)}
     </li>`;
   }
 
@@ -765,6 +806,7 @@
           <div class="modal-head"><span class="badge big">${esc(tm.code)}</span>
             <div><h2>${esc(tm.name)}</h2><span class="ts ${esc(tm.status.code)}">${esc(tm.status.text)}</span>
               ${groupLine(id)}</div></div>
+          ${contactHtml(tm)}
           ${stats}
           <h3>Upcoming</h3>
           ${next.length ? `<ul class="mlist">${next.map((m) => matchLine(m, id)).join('')}</ul>` : '<p class="hint">No upcoming matches.</p>'}
@@ -787,19 +829,22 @@
     const btn = $('button[type=submit]', form);
     const msg = $('.form-msg', form);
     const f = form.elements;
-    btn.disabled = true;
-    msg.className = 'form-msg';
+    msg.className = 'form-msg err';
     msg.textContent = '';
+    const phone = TS.readPhone(form);
+    if (phone.error) { msg.textContent = phone.error; return; }
+    if (!f.consent.checked) { msg.textContent = 'Please tick the box to agree that your WhatsApp number is shown on your team profile.'; return; }
+    btn.disabled = true;
     try {
       await api('/api/register', {
         method: 'POST',
-        body: { ownerName: f.ownerName.value, whatsapp: f.whatsapp.value, teamName: f.teamName.value, teamCode: f.teamCode.value },
+        body: { ownerName: f.ownerName.value, whatsapp: phone.number, countryIso: phone.iso, teamName: f.teamName.value, teamCode: f.teamCode.value, consent: true },
       });
       form.reset();
       msg.className = 'form-msg ok';
       msg.textContent = 'Registration received. Once the admin approves it, your team appears on this page.';
+      TS.toast('Registration received');
     } catch (e) {
-      msg.className = 'form-msg err';
       msg.textContent = e.message;
     } finally {
       btn.disabled = false;

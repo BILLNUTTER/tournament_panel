@@ -35,8 +35,15 @@ npm start
 - Rules check without a database: `npm test`
 
 ## How it works
-**Registration**: name, WhatsApp number, team name and short code (2 to 4 characters, e.g. MUN). Team names, codes
-and WhatsApp numbers must be unique. Registrations wait in the admin page; WhatsApp numbers are never shown publicly.
+**Registration**: name, team name, short code (2 to 4 characters, e.g. MUN) and WhatsApp number. The number is entered with a **country picker**: a searchable
+list of all countries with small flags, and choosing one fills in the country code (for example +254), so every registration has a country code.
+Pasting a full number such as +44 7700 900123 picks the country automatically. Team names, short codes and numbers must be unique, and the person must tick a box agreeing
+that the number is shown on the team's public profile.
+
+**Contact on the public profile**: tapping a team name anywhere (tables, fixtures, search, team list) opens its profile with its phone number, a
+"Message on WhatsApp" button, and its upcoming and played matches. Each match also shows the **opponent's number as a tappable link that opens a direct
+WhatsApp chat** with a ready-made message. Numbers are not kept when a finished tournament is saved to History, and sample teams have no number.
+Flag pictures load from flagcdn.com (allowed in the site's security policy); the country list itself is `src/countries.json`.
 
 **Number of teams**: the admin picks it in Admin > Tournament setup: 15, 20, 25, 30, 35 or 40 teams (3 to 8 groups of 5), so groups are always full.
 Approved teams appear on the public page. When that many teams are approved, registration closes and the admin can press **Start tournament**.

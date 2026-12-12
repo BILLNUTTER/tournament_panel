@@ -144,7 +144,10 @@ function play(m, hs = rnd(4), as = rnd(4)) {
   assert(state.teams.every((x) => /^Group [A-D]$/.test(x.groupName)));
   const champ = state.teams.find((x) => x.id === state.tournament.championId);
   assert(champ && champ.status.code === 'champion');
-  assert(!JSON.stringify(state).includes('whatsapp'), 'public state never exposes WhatsApp numbers');
+  assert(state.teams.every((x) => x.phone === '+10000000'), 'team phone numbers are on the public profiles');
+  assert(!state.registrations, 'the full registration list stays admin-only');
+  const demo = buildState({ settings, teams: [{ ...t.teams[0], isSample: true, whatsapp: 'sample' }], matches: [] });
+  assert.strictEqual(demo.teams[0].phone, null, 'sample teams have no phone number');
   console.log(`ok  full 20-team tournament finished. Champion: ${champ.name}. Group tables: 4 x 5 teams, 4 matches each`);
 }
 

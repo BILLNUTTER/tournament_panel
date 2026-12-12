@@ -8,7 +8,11 @@ app.set('trust proxy', 1);
 app.disable('x-powered-by');
 app.use(
   helmet({
-    contentSecurityPolicy: { useDefaults: true, directives: { 'upgrade-insecure-requests': null } },
+    contentSecurityPolicy: {
+      useDefaults: true,
+      // flag pictures in the country picker come from flagcdn.com
+      directives: { 'upgrade-insecure-requests': null, 'img-src': ["'self'", 'data:', 'https://flagcdn.com'] },
+    },
   })
 );
 app.use(express.json({ limit: '20kb' }));

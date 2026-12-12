@@ -3,6 +3,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { Team, Archive } = require('../models');
 const service = require('../service');
+const C = require('../countries');
 const { rateLimit } = require('../auth');
 
 const router = express.Router();
@@ -11,6 +12,11 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 router.get('/state', wrap(async (req, res) => {
   res.json(await service.getState());
 }));
+
+router.get('/countries', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=86400');
+  res.json(C.raw);
+});
 
 router.get('/archive/:id', wrap(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw service.httpError(404, 'Tournament not found.');
@@ -36,7 +42,13 @@ router.post(
     const whatsapp = clean(req.body.whatsapp).replace(/[\s\-().]/g, '');
 
     if (ownerName.length < 2 || ownerName.length > 40) throw service.httpError(400, 'Enter your name (2 to 40 characters).');
-    if (!/^\+?\d{7,15}$/.test(whatsapp)) throw service.httpError(400, 'Enter a valid WhatsApp number with country code, e.g. +15551234567.');
+    if (!/^\+\d{8,15}$/.test(whatsapp)) throw service.httpError(400, 'Choose your country and enter your WhatsApp number. The country code is required.');
+    const digits = whatsapp.slice(1);
+    let country = C.byIso(req.body.countryIso);
+    if (!country || !digits.startsWith(country.dial)) country = C.byNumber(digits);
+    if (!country) throw service.httpError(400, 'The country code of this number is not recognised. Choose your country again.');
+    if (digits.length - country.dial.length < 4) throw service.httpError(400, 'That WhatsApp number is too short.');
+    if (req.body.consent !== true) throw service.httpError(400, 'Please tick the box to confirm your WhatsApp number may be shown on your team profile.');
     if (teamName.length < 2 || teamName.length > 40) throw service.httpError(400, 'Enter a team name (2 to 40 characters).');
     if (!/^[A-Z0-9]{2,4}$/.test(teamCode)) throw service.httpError(400, 'The short code must be 2 to 4 letters or numbers, e.g. MUN.');
 
@@ -55,7 +67,7 @@ router.post(
       throw service.httpError(409, 'This WhatsApp number is already registered.');
     }
 
-    await Team.create({ name: teamName, nameKey, code: teamCode, ownerName, whatsapp });
+    await Team.create({ name: teamName, nameKey, code: teamCode, ownerName, whatsapp, countryIso: country.iso });
     res.status(201).json({ ok: true });
   })
 );

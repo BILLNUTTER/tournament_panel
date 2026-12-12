@@ -21,6 +21,7 @@ const teamSchema = new Schema(
     code: { type: String, required: true, uppercase: true, index: true },
     ownerName: { type: String, required: true, trim: true },
     whatsapp: { type: String, required: true, index: true },
+    countryIso: { type: String, default: null },
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
     approvedAt: Date,
     isSample: { type: Boolean, default: false },

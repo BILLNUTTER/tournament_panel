@@ -503,3 +503,37 @@ html { background: #051c14; }
 @media (max-width: 560px) { .ls td.gd, .ls th.gd { display: none; } .ls td { font-size: 14px; } }
 .ls td { padding-left: 5px; padding-right: 5px; }
 input[type=search]::-webkit-search-cancel-button { filter: invert(.85) sepia(1) saturate(2) hue-rotate(5deg); }
+
+/* ---------- WhatsApp number: country picker + contact ---------- */
+.flag { flex: none; width: 22px; height: 16px; border-radius: 3px; object-fit: cover; box-shadow: 0 0 0 1px rgba(255,255,255,.18); background: rgba(255,255,255,.08); }
+.flag.ph { display: inline-block; }
+.phone-field { display: grid; gap: 6px; font-weight: 500; font-size: 15px; grid-column: span 2; }
+@media (max-width: 560px) { .phone-field { grid-column: auto; } }
+.phone-field small { color: var(--mist); font-weight: 400; }
+.phone { display: flex; gap: 8px; align-items: stretch; }
+.phone > input { flex: 1; min-width: 0; }
+.cc { position: relative; flex: none; }
+.cc-btn { display: inline-flex; align-items: center; gap: 8px; height: 100%; min-height: 46px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--rail); background: var(--night); color: var(--light); cursor: pointer; font-weight: 600; white-space: nowrap; }
+.cc-btn:hover, .cc-btn[aria-expanded="true"] { border-color: var(--signal-2); }
+.cc-btn .caret { color: var(--mist); }
+.cc-panel { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; width: min(360px, 88vw); background: var(--stand); border: 1px solid var(--rail); border-radius: 14px; padding: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.5); }
+.cc-panel[hidden] { display: none; }
+.cc-panel input { padding: 10px 12px; }
+#cc-list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.cc-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; cursor: pointer; }
+.cc-item:hover, .cc-item.active { background: var(--stand-2); }
+.cc-item.sel { box-shadow: inset 3px 0 0 var(--signal-2); }
+.cc-item .cn { flex: 1; min-width: 0; font-weight: 500; }
+.cc-item .cd { color: var(--signal-2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.cc-none { padding: 12px 10px; color: var(--mist); }
+.check.wide { grid-column: 1 / -1; }
+.form .check { font-size: 14px; }
+
+.contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 18px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--night); border: 1px solid rgba(255,201,74,.35); }
+.contact-l { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.btn.wa { background: #1faa59; color: #fff; box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); text-decoration: none; }
+.btn.wa:hover { filter: brightness(1.1); }
+.opp-phone { grid-column: 1 / -1; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; justify-self: start; margin-top: 2px; padding: 5px 10px; border-radius: 99px; background: rgba(31,170,89,.14); border: 1px solid rgba(31,170,89,.55); color: var(--light); text-decoration: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+.opp-phone:hover { background: rgba(31,170,89,.26); }
+.opp-phone em { font-style: normal; color: #7be3a6; font-weight: 600; }
+.tphone { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; color: var(--light); font-size: 13px; font-variant-numeric: tabular-nums; }
