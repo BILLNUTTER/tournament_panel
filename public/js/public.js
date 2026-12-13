@@ -142,6 +142,8 @@
     return items;
   }
 
+  const RULE_NOTE_GROUP = 'Group matches: 90-minute scores only (no extra time or penalties).';
+  const RULE_NOTE_KO = 'Knockouts: scores include extra time; matches still level are decided on penalties.';
   const groupLetter = (team) => (team && team.groupName ? team.groupName.replace('Group ', '') : '');
 
   function leagueDef() {
@@ -153,6 +155,7 @@
         : t.leagueDone ? 'Final league standings' : `${played} of ${t.leagueTotal} matches played`;
     return {
       title: 'League table',
+      note: RULE_NOTE_GROUP,
       subtitle: `${status}, updated ${TS.fmtDate(state.updatedAt)}`,
       legend: legendItems(),
       columns: [
@@ -216,6 +219,7 @@
     const played = ms.filter((m) => m.played).length;
     return {
       title: g.name,
+      note: RULE_NOTE_GROUP,
       subtitle: `${played} of ${ms.length} matches played, updated ${TS.fmtDate(state.updatedAt)}`,
       columns: [
         { label: '#', w: 60, bold: true, strong: true },
@@ -268,6 +272,7 @@
     const played = ms.filter((m) => m.played).length;
     return {
       title: `Matchday ${round}`,
+      note: RULE_NOTE_GROUP,
       subtitle: `${played} of ${ms.length} played, updated ${TS.fmtDate(state.updatedAt)}`,
       columns: [
         { label: 'Grp', w: 80 },
@@ -286,6 +291,7 @@
     const played = ms.filter((m) => m.played).length;
     return {
       title: TS.STAGE_LABEL[stage],
+      note: RULE_NOTE_KO,
       subtitle: `${played} of ${ms.length} played, updated ${TS.fmtDate(state.updatedAt)}`,
       columns: [
         { label: 'Match', w: 170, align: 'left' },
@@ -460,6 +466,20 @@
       </section>`;
   }
 
+  const RULE_GROUP = 'Group matches count the 90-minute score only. There is no extra time and no penalties, so a draw stays a draw (1 point each).';
+  const RULE_KO = 'Extra time and penalties count from the knockout playoffs onward. A match level after 90 minutes goes to extra time, and if it is still level, to penalties. The score shown includes extra time, and penalties only decide the winner.';
+
+  function rulesHtml() {
+    return `
+      <section id="rules" class="panel rules">
+        <div class="panel-head"><div><h2>Match rules</h2></div></div>
+        <div class="rule-cards">
+          <div class="rule"><span class="tag">90&prime;</span><b>Group stage</b><p>${RULE_GROUP}</p></div>
+          <div class="rule"><span class="tag">ET + PEN</span><b>Knockouts</b><p>${RULE_KO}</p></div>
+        </div>
+      </section>`;
+  }
+
   function leagueHtml() {
     const t = state.tournament;
     const note =
@@ -491,7 +511,7 @@
     return `
       <section id="knockout" class="panel">
         <div class="panel-head"><div><h2>Knockout stage</h2>
-        <p class="hint">Teams fill in by themselves as results arrive. Matches level after normal time go to penalties.</p></div></div>
+        <p class="hint">Teams fill in by themselves as results arrive. Matches level after 90 minutes go to extra time, then penalties.</p></div></div>
         ${blocks}
       </section>`;
   }
@@ -568,7 +588,7 @@
     document.title = state.tournament.name;
     renderNav();
     const kept = captureForm();
-    $('#app').innerHTML = [heroHtml(), registerHtml(), leagueHtml(), groupsHtml(), knockoutHtml(), matchdaysHtml(), teamsHtml(), historyHtml(), footerHtml()].join('');
+    $('#app').innerHTML = [heroHtml(), registerHtml(), rulesHtml(), leagueHtml(), groupsHtml(), knockoutHtml(), matchdaysHtml(), teamsHtml(), historyHtml(), footerHtml()].join('');
     restoreForm(kept);
     TS.syncCountryButton();
     if (openTeamId) {
@@ -583,6 +603,7 @@
     const started = t.status !== 'registration';
     return [
       t.registrationOpen ? ['register', 'Register'] : null,
+      ['rules', 'Rules'],
       ['table', 'League table'],
       state.groups && state.groups.length ? ['groups', 'Groups'] : null,
       started ? ['knockout', 'Knockouts'] : null,
@@ -611,7 +632,7 @@
 
   function sections() {
     const t = state.tournament;
-    const list = [{ label: 'League table', go: 'table' }];
+    const list = [{ label: 'League table', go: 'table' }, { label: 'Match rules', go: 'rules' }];
     (state.groups || []).forEach((g) => list.push({ label: g.name, go: 'grp-' + g.index }));
     if (t.status !== 'registration') {
       list.push({ label: 'Knockout stage', go: 'knockout' });

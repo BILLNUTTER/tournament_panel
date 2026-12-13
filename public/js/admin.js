@@ -340,7 +340,7 @@
       <span class="t away">${esc(name('away'))}</span>
       <div class="row-actions">
         ${ko ? `<select class="pen" aria-label="Penalty winner">
-          <option value="">Penalty winner</option>
+          <option value="">Penalty winner (if level after extra time)</option>
           <option value="home"${m.penWinner === 'home' ? ' selected' : ''}>${esc(name('home'))}</option>
           <option value="away"${m.penWinner === 'away' ? ' selected' : ''}>${esc(name('away'))}</option></select>` : ''}
         ${ready ? `<button class="btn small primary" data-a="save" data-id="${m.id}">Save result</button>` : '<span class="muted">Waiting for earlier results</span>'}
@@ -389,7 +389,8 @@
     return `
       <section class="panel">
         <div class="panel-head"><div><h2>Enter scores</h2>
-          <p class="hint">Search a team to see all of its matches, then fill in the ones that have been played. Standings, qualification and the bracket update by themselves. Changing a result resets any match that depended on it.</p></div></div>
+          <p class="hint">Search a team to see all of its matches, then fill in the ones that have been played. Standings, qualification and the bracket update by themselves. Changing a result resets any match that depended on it.</p>
+          <p class="notice"><b>Group matches:</b> enter the 90-minute score only. <b>Knockout matches (playoffs onward):</b> enter the score after extra time, and if it is still level, choose the penalty winner.</p></div></div>
         <div class="score-tools">
           <input id="score-search" type="search" placeholder="Search a team name or code" value="${esc(scoreQuery)}" autocomplete="off" aria-label="Search a team">
           <div class="chips" role="group" aria-label="Filter">${chip('all', 'All')}${chip('todo', 'To play')}${chip('done', 'Played')}</div>

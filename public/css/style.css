@@ -618,3 +618,11 @@ img, svg, canvas { max-width: 100%; }
 }
 @media (min-width: 761px) { .baubles { right: 150px; } }
 @media (max-width: 760px) { .baubles { top: -34px; right: 2px; } }
+
+/* ---------- match rules statement ---------- */
+.rule-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 12px; margin-top: 4px; }
+.rule { position: relative; padding: 16px 18px 16px 18px; border-radius: 14px; background: var(--night); border: 1px solid var(--rail); border-left: 5px solid var(--signal-2); }
+.rule b { display: block; font-family: var(--display); font-size: 26px; font-weight: 800; margin: 8px 0 6px; line-height: 1; }
+.rule p { margin: 0; color: var(--light); opacity: .92; }
+.rule .tag { display: inline-block; padding: 3px 11px; border-radius: 99px; background: var(--signal); color: #fff; font-weight: 800; font-size: 13px; letter-spacing: .04em; box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); }
+.panel-head .notice { margin-top: 10px; max-width: 70ch; }

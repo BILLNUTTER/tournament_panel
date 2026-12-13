@@ -158,7 +158,7 @@ router.put('/matches/:id', wrap(async (req, res) => {
   if (match.stage !== 'league' && homeScore === awayScore) {
     penWinner = req.body.penWinner;
     if (!['home', 'away'].includes(penWinner)) {
-      throw service.httpError(400, 'Knockout matches cannot end in a draw. Choose the penalty shoot-out winner.');
+      throw service.httpError(400, 'Still level after extra time? Knockout matches need a winner: choose who won the penalty shoot-out.');
     }
   }
 

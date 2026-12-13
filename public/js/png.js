@@ -48,7 +48,8 @@
     const W = Math.max(tableW + PAD * 2, 840);
     const tx = Math.round((W - tableW) / 2);
     const legendH = def.legend && def.legend.length ? 52 : 0;
-    const H = HEAD_H + TH + def.rows.length * RH + legendH + FOOT;
+    const noteH = def.note ? 38 : 0;
+    const H = HEAD_H + TH + def.rows.length * RH + legendH + noteH + FOOT;
 
     const cv = document.createElement('canvas');
     cv.width = W * SC;
@@ -156,6 +157,15 @@
         lx += 22 + ctx.measureText(item.label).width + 34;
       }
       y += legendH;
+    }
+
+    if (noteH) {
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = C.foot;
+      ctx.font = `italic 600 14px ${FONT}`;
+      ctx.fillText(fit(ctx, def.note, tableW), tx, y + 24);
+      y += noteH;
     }
 
     // footer

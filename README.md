@@ -60,7 +60,7 @@ league table (all teams ranked together by points, goal difference, goals scored
 - With 15 teams the bottom 3 are out; with 20 the bottom 8; and so on (everyone below 12th).
 - Quarter-finals: 1st vs winner 8v9, 2nd vs winner 7v10, 3rd vs winner 6v11, 4th vs winner 5v12.
 - Semi-finals: QF1 winner vs QF4 winner, QF2 winner vs QF3 winner. Then the final.
-- Knockout matches cannot end level: if the score is a draw, the admin picks the penalty winner.
+- Scoring rule (also shown on the site under Match rules): group matches count the 90-minute score only; extra time and penalties count from the knockout playoffs onward. For knockout matches the admin enters the score after extra time, and if it is still level picks the penalty winner.
 - Editing or clearing a score re-seeds everything that depends on it, and resets those dependent matches.
 
 **Public page**: a Christmas sports theme (pitch green, red and gold, string lights, swinging baubles and falling snow; the snowflake button in the top bar turns snow off, and it is off automatically for people who prefer reduced motion). It shows a live-score style league table (rows 1 to N, filled in as teams join, colour coded, with form), knockout tables, group tables, every matchday, and all teams, plus Past tournaments. Tap a team to see its
