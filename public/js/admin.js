@@ -5,6 +5,8 @@
   let group = 'L1';
   let scoreQuery = '';
   let scoreFilter = 'all'; // all | todo | done
+  let regFilter = null;    // pending | approved | rejected | all
+  let regQuery = '';
   const sampleSel = new Set();
   let bound = false;
 
@@ -17,6 +19,16 @@
     ['restart', 'New tournament'],
     ['history', 'History'],
   ];
+
+  const VIEW_HEADS = {
+    overview: ['Overview', 'Where the tournament stands and what to do next.'],
+    registrations: ['Registrations', 'Approve teams. Each approved team is put into a group automatically.'],
+    setup: ['Tournament setup', 'Name, number of teams, sample teams, and the start button.'],
+    scores: ['Scores', 'Search a team, then enter the result of a match that has been played.'],
+    standings: ['Standings and bracket', 'What the public sees: the league table, the groups and the knockouts.'],
+    restart: ['New tournament', 'Finish this tournament and begin a new one from registration.'],
+    history: ['History', 'Tournaments you chose to keep.'],
+  };
 
   TS.initAdmin = function () {
     document.body.classList.add('admin');
@@ -97,6 +109,7 @@
       overview: overviewHtml, registrations: regHtml, setup: setupHtml, scores: scoresHtml,
       standings: standingsHtml, restart: restartHtml, history: historyHtml,
     }[view]();
+    const head = VIEW_HEADS[view];
     $('#app').innerHTML = `
       <div class="adm">
         <aside class="side" id="side" aria-label="Admin menu">
@@ -118,7 +131,7 @@
         <div class="side-backdrop" data-a="menu"></div>
         <div class="adm-main">
           <div class="adm-bar"><button class="btn ghost small" data-a="menu" aria-label="Open menu">Menu</button><b>${esc(label)}</b></div>
-          <main class="adm-content">${body}</main>
+          <main class="adm-content"><div class="view-head"><h1>${esc(head[0])}</h1><p>${esc(head[1])}</p></div>${body}</main>
         </div>
       </div>`;
     if (view === 'scores') $$('.score-row').forEach(updatePen);
@@ -154,6 +167,13 @@
     };
   }
 
+  function stepperHtml() {
+    const t = st.tournament;
+    const phase = t.status === 'registration' ? 0 : t.status === 'completed' ? 4 : !t.leagueDone ? 1 : 2;
+    const steps = [['Registration', `${t.approvedCount} of ${t.requiredTeams} teams`], ['Group stage', `${t.groupCount} groups`], ['Knockouts', 'Playoffs to final'], ['Finished', 'Champions']];
+    return `<ol class="stepper">${steps.map(([h, p], i) => `<li class="${i < phase ? 'done' : i === phase ? 'now' : ''}"><b>${h}</b>${p}</li>`).join('')}</ol>`;
+  }
+
   function overviewHtml() {
     const t = st.tournament;
     const p = progress();
@@ -176,12 +196,13 @@
 
     return `
       <section class="panel">
-        <h2>Overview</h2>
+        <h2>Progress</h2>
+        ${stepperHtml()}
         <div class="cards">
-          <div class="card"><span>Teams approved</span><b>${t.approvedCount}<small> / ${t.requiredTeams}</small></b></div>
-          <div class="card"><span>Waiting for approval</span><b>${pending.length}</b></div>
-          <div class="card"><span>Current stage</span><b class="txt">${esc(p.stage)}</b></div>
-          <div class="card"><span>Matches played</span><b>${p.leaguePlayed + p.koPlayed}<small> / ${p.leagueTotal + p.koTotal}</small></b></div>
+          <div class="stat"><span>Teams approved</span><b>${t.approvedCount}<small> / ${t.requiredTeams}</small></b></div>
+          <div class="stat"><span>Waiting for approval</span><b>${pending.length}</b></div>
+          <div class="stat"><span>Current stage</span><b class="txt">${esc(p.stage)}</b></div>
+          <div class="stat"><span>Matches played</span><b>${p.leaguePlayed + p.koPlayed}<small> / ${p.leagueTotal + p.koTotal}</small></b></div>
         </div>
       </section>
       <section class="panel">
@@ -230,26 +251,39 @@
       <td class="actions">${actions}</td></tr>`;
   }
 
-  function regTable(title, rows, started) {
-    if (!rows.length) return '';
-    return `<h3>${esc(title)} <span class="count">${rows.length}</span></h3>
-      <div class="table-wrap"><table class="grid admin-grid"><thead><tr>
+  function regTable(rows, started) {
+    return `<div class="table-wrap"><table class="grid admin-grid"><thead><tr>
         <th class="a-left">Team</th><th>Code</th><th class="a-left">Name</th><th>Group</th><th class="a-left">WhatsApp</th><th class="a-left">Registered</th><th class="a-left"></th>
       </tr></thead><tbody>${rows.map((r) => regRow(r, started)).join('')}</tbody></table></div>`;
+  }
+
+  function regResultsHtml() {
+    const started = st.tournament.status !== 'registration';
+    const q = regQuery.trim().toLowerCase();
+    const rows = st.registrations.filter((r) =>
+      (regFilter === 'all' || r.status === regFilter) &&
+      (!q || [r.name, r.code, r.ownerName, r.whatsapp].some((v) => String(v || '').toLowerCase().includes(q))));
+    if (!rows.length) {
+      return `<p class="empty">${st.registrations.length ? 'No registrations match this view.' : 'No registrations yet. They appear here as soon as someone signs up on the public page.'}</p>`;
+    }
+    return regTable(rows, started);
   }
 
   function regHtml() {
     const t = st.tournament;
     const started = t.status !== 'registration';
-    const by = (s) => st.registrations.filter((r) => r.status === s);
+    const count = (s) => st.registrations.filter((r) => r.status === s).length;
+    if (regFilter === null) regFilter = count('pending') ? 'pending' : 'all';
+    const chip = (k, l, n) => `<button class="chip${regFilter === k ? ' on' : ''}" data-rfilter="${k}">${l} <b>${n}</b></button>`;
     return `
       <section class="panel">
-        <div class="panel-head"><div><h2>Registrations</h2>
+        <div class="panel-head"><div><h2>All registrations</h2>
           <p class="hint"><b>${t.approvedCount}</b> of ${t.requiredTeams} teams approved.${started ? ' The tournament has started, so teams are locked.' : ''}</p></div></div>
-        ${st.registrations.length ? '' : '<p class="empty">No registrations yet. They appear here as soon as someone signs up on the public page.</p>'}
-        ${regTable('Waiting for approval', by('pending'), started)}
-        ${regTable('Approved', by('approved'), started)}
-        ${regTable('Rejected', by('rejected'), started)}
+        <div class="filters">
+          <div class="chips" role="group" aria-label="Filter">${chip('pending', 'Waiting', count('pending'))}${chip('approved', 'Approved', count('approved'))}${chip('rejected', 'Rejected', count('rejected'))}${chip('all', 'All', st.registrations.length)}</div>
+          <input id="reg-search" type="search" placeholder="Search team, code, name or number" value="${esc(regQuery)}" autocomplete="off" aria-label="Search registrations">
+        </div>
+        <div id="reg-results">${regResultsHtml()}</div>
       </section>`;
   }
 
@@ -452,7 +486,7 @@
     const t = st.tournament;
     return `
       <section class="panel">
-        <h2>New tournament</h2>
+        <h2>Start fresh</h2>
         <p class="hint">Finish "${esc(t.name)}" and begin again from registration with an empty team list.
           Choose whether the finished tournament is kept in History or deleted.</p>
         <form class="stack" data-form="new">
@@ -470,7 +504,7 @@
     const list = st.archives;
     return `
       <section class="panel">
-        <div class="panel-head"><div><h2>History</h2>
+        <div class="panel-head"><div><h2>Saved tournaments</h2>
           <p class="hint">Tournaments you chose to keep. They also appear on the public page under Past tournaments.</p></div></div>
         ${list.length ? list.map((a) => `
           <div class="hist"><div><b>${esc(a.name)}</b><br><span class="muted">${a.championName ? 'Champions: ' + esc(a.championName) + ', ' : ''}${a.teamCount} teams, saved ${TS.fmtDate(a.savedAt)}</span></div>
@@ -536,6 +570,7 @@
     document.addEventListener('input', (e) => {
       if (!isAdmin()) return;
       if (e.target.id === 'score-search') { scoreQuery = e.target.value; refreshScoreResults(); return; }
+      if (e.target.id === 'reg-search') { regQuery = e.target.value; const box = $('#reg-results'); if (box) box.innerHTML = regResultsHtml(); return; }
       const row = e.target.closest('.score-row');
       if (row) updatePen(row);
     });
@@ -554,6 +589,8 @@
       if (!isAdmin()) return;
       const nav = e.target.closest('[data-view]');
       if (nav) return go(nav.dataset.view);
+      const rf = e.target.closest('[data-rfilter]');
+      if (rf) { regFilter = rf.dataset.rfilter; render(); return; }
       const filter = e.target.closest('[data-filter]');
       if (filter) { scoreFilter = filter.dataset.filter; render(); return; }
       const pick = e.target.closest('[data-pick]');

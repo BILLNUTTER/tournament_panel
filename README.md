@@ -63,14 +63,20 @@ league table (all teams ranked together by points, goal difference, goals scored
 - Scoring rule (also shown on the site under Match rules): group matches count the 90-minute score only; extra time and penalties count from the knockout playoffs onward. For knockout matches the admin enters the score after extra time, and if it is still level picks the penalty winner.
 - Editing or clearing a score re-seeds everything that depends on it, and resets those dependent matches.
 
-**Public page**: a Christmas sports theme (pitch green, red and gold, string lights, swinging baubles and falling snow; the snowflake button in the top bar turns snow off, and it is off automatically for people who prefer reduced motion). It shows a live-score style league table (rows 1 to N, filled in as teams join, colour coded, with form), knockout tables, group tables, every matchday, and all teams, plus Past tournaments. Tap a team to see its
-standing and finished/upcoming fixtures. Every table has a **Download PNG** button, and every image carries a faint
-"Nutterx Technologies" watermark and the tournament name. The page refreshes itself every 20 seconds.
-The app never uses browser pop-up alerts: confirmations are in-page overlays and results are shown as toasts.
+**Public page**: a clean football-site layout with a header, a search box and tabs, so everything has one clear place:
+- *Overview*: key numbers, the top of the league table, latest results and what is coming up.
+- *Table*: the full league table (rows 1 to N, qualification colours, form guide) or all group tables.
+- *Matches*: pick a matchday or knockout stage, see every match with its score.
+- *Knockouts*: playoffs, quarter-finals, semi-finals and final as match cards.
+- *Teams*: all teams (filter by group). Tap any team name anywhere for its profile: phone and WhatsApp, group, fixtures and results.
+- *Rules*, *Register* (while open) and *Past tournaments*.
+Every table can be downloaded as a PNG with a faint Nutterx Technologies watermark. The festive touches are kept light: string lights and
+snow over the banner (the snowflake button turns snow off; it is off automatically for people who prefer reduced motion). It adapts to every
+screen size, from small phones to big monitors, and the data refreshes itself every 20 seconds.
 
 **Admin page**: a sidebar lets the admin pick what to do, and the main area shows only that action.
-- *Overview*: progress cards, a "what to do next" checklist and the newest registrations.
-- *Registrations*: approve, reject or remove teams (WhatsApp numbers link straight to chat).
+- *Overview*: a progress bar (Registration, Group stage, Knockouts, Finished), key numbers, a "what to do next" checklist and the groups.
+- *Registrations*: filter by Waiting / Approved / Rejected, search by team, code, name or number, approve, reject or remove (numbers link straight to WhatsApp).
 - *Tournament setup*: tournament name, number of teams, **sample teams** and the Start button.
 - *Scores*: **search a team by name or code**, see all of its matches (league and knockout), and fill in the ones that
   have been played. Filter by All / To play / Played, or browse by matchday or knockout stage.

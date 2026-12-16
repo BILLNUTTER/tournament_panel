@@ -33,11 +33,15 @@
     };
 
     const resize = () => {
+      // the canvas covers the top of the page (header and banner); public.js sets its height
+      const hero = document.querySelector('.hero');
+      const h = hero ? Math.round(hero.getBoundingClientRect().bottom + window.scrollY) : 340;
+      cv.style.height = h + 'px';
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      W = window.innerWidth; H = window.innerHeight;
+      W = cv.clientWidth || window.innerWidth; H = cv.clientHeight || h;
       cv.width = W * dpr; cv.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const target = Math.round(Math.min(130, (W * H) / 15000));
+      const target = Math.round(Math.min(90, (W * H) / 9000));
       while (flakes.length < target) flakes.push(make(true));
       flakes.length = Math.min(flakes.length, target);
     };
@@ -89,6 +93,7 @@
       if (on) start(); else stop();
     };
 
+    TS.snowResize = resize;
     resize();
     window.addEventListener('resize', resize);
     document.addEventListener('visibilitychange', () => {

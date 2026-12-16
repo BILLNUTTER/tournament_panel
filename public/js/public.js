@@ -7,9 +7,11 @@
   let pending = null;
   let openTeamId = null;
   let byId = {};
-  const detailsOpen = {};
+  const ui = { tab: 'overview', matchSel: null, tableView: 'overall', teamGroup: 'all' };
 
-  // ---------------------------------------------------------------- loading
+  const signature = (s) => JSON.stringify([s.matches, s.teams, s.tournament, s.archives]);
+
+  // ---------------------------------------------------------------- start up
   TS.initPublic = async function () {
     document.body.classList.add('public');
     bindSearch();
@@ -23,6 +25,14 @@
       if (team && state) return showTeam(team.dataset.team);
       const dl = e.target.closest('[data-dl]');
       if (dl && state) return download(dl.dataset.dl, dl.dataset.arg);
+      const nav = e.target.closest('[data-go]:not(.sr-item)');
+      if (nav && state) return navigate(nav.dataset.go);
+      const sel = e.target.closest('[data-sel]');
+      if (sel) { ui.matchSel = sel.dataset.sel; render(); return; }
+      const tv = e.target.closest('[data-tv]');
+      if (tv) { ui.tableView = tv.dataset.tv; render(); return; }
+      const tg = e.target.closest('[data-tg]');
+      if (tg) { ui.teamGroup = tg.dataset.tg; render(); return; }
       const act = e.target.closest('[data-act]');
       if (act) {
         if (act.dataset.act === 'back-live') return backToLive();
@@ -37,21 +47,21 @@
     document.addEventListener('input', (e) => {
       if (e.target.name === 'teamCode') e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
     });
-    document.addEventListener('toggle', (e) => {
-      const el = e.target;
-      if (el.tagName === 'DETAILS' && el.dataset.key) detailsOpen[el.dataset.key] = el.open;
-    }, true);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeTeam(); });
     document.addEventListener('focusout', () => setTimeout(applyPending, 250));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+    window.addEventListener('hashchange', () => {
+      if (!state) return;
+      setTabFromHash();
+      render();
+      scrollToContent();
+    });
 
     await load();
     const wanted = new URLSearchParams(location.search).get('archive');
     if (wanted) openArchive(wanted);
     setInterval(load, 20000);
   };
-
-  const signature = (s) => JSON.stringify([s.matches, s.teams, s.tournament, s.archives]);
 
   function isTyping() {
     const a = document.activeElement;
@@ -66,8 +76,10 @@
       const key = signature(s);
       if (key === lastJson) return;
       if (isTyping()) { pending = s; return; }
+      const first = !state;
       state = s;
       lastJson = key;
+      if (first) setTabFromHash();
       render();
     } catch (e) {
       if (!state) $('#app').innerHTML = '<div class="boot">Could not load the tournament. Retrying…</div>';
@@ -89,6 +101,8 @@
       viewing = true;
       state = snap;
       lastJson = '';
+      ui.tab = 'overview';
+      ui.matchSel = null;
       render();
       window.scrollTo(0, 0);
     } catch (e) {
@@ -101,9 +115,47 @@
     viewing = false;
     state = live;
     lastJson = signature(live);
+    ui.matchSel = null;
     render();
     window.scrollTo(0, 0);
-    if (location.search) history.replaceState(null, '', location.pathname);
+    if (location.search) history.replaceState(null, '', location.pathname + (location.hash || ''));
+  }
+
+  // ---------------------------------------------------------------- tabs and routing
+  function availableTabs() {
+    const t = state.tournament;
+    const started = t.status !== 'registration';
+    return [
+      ['overview', 'Overview'],
+      ['table', 'Table'],
+      started ? ['matches', 'Matches'] : null,
+      started ? ['knockouts', 'Knockouts'] : null,
+      ['teams', 'Teams'],
+      ['rules', 'Rules'],
+      t.registrationOpen && !state.archived ? ['register', 'Register'] : null,
+      !state.archived && (state.archives || []).length ? ['history', 'Past tournaments'] : null,
+    ].filter(Boolean);
+  }
+
+  function setTabFromHash() {
+    const wanted = (location.hash.replace(/^#\/?/, '').split('/')[0] || 'overview');
+    ui.tab = availableTabs().some(([id]) => id === wanted) ? wanted : 'overview';
+  }
+
+  function scrollToContent() {
+    const page = $('.page');
+    if (!page) return;
+    const navH = $('#topnav').offsetHeight;
+    const y = page.getBoundingClientRect().top + window.scrollY - navH - 14;
+    if (window.scrollY > y) window.scrollTo({ top: Math.max(0, y) });
+  }
+
+  /** "matches|L3", "table|groups", "knockouts", "rules" ... used by buttons and search results */
+  function navigate(target) {
+    const [tab, arg] = String(target).split('|');
+    if (tab === 'matches' && arg) ui.matchSel = arg;
+    if (tab === 'table' && arg) ui.tableView = arg;
+    if (location.hash === '#/' + tab) { ui.tab = tab; render(); scrollToContent(); } else location.hash = '#/' + tab;
   }
 
   // ---------------------------------------------------------------- table definitions
@@ -187,8 +239,9 @@
     return `<span class="form-row${cls ? ' ' + cls : ''}" aria-label="Last 5 matches, oldest to newest">${g}${dots.join('')}</span>`;
   }
 
-  function leagueTableHtml() {
+  function leagueTableHtml(opts = {}) {
     const rows = leagueRows()
+      .slice(0, opts.limit || 999)
       .map(({ rank, team, r }) => {
         if (!team) {
           return `<tr class="open"><td class="rk"><span class="rank">${rank}</span></td><td class="tm"><span class="tbd">Open place</span></td><td class="gc"></td>${'<td></td>'.repeat(4)}<td class="g"></td>${'<td></td>'.repeat(2)}<td class="fm"></td></tr>`;
@@ -202,7 +255,7 @@
           <td class="fm">${formHtml(r.form)}</td></tr>`;
       })
       .join('');
-    return `<div class="table-wrap"><table class="ls">
+    return `<div class="table-wrap"><table class="ls${opts.compact ? ' compact' : ''}">
       <thead><tr><th>#</th><th class="tm-h">Team</th><th class="gc">Grp</th><th>P</th><th>W</th><th>D</th><th>L</th><th class="g">G</th><th class="gd">GD</th><th>PTS</th><th class="fm">Form</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   }
@@ -248,23 +301,6 @@
       })
       .join('');
     return `<table class="ls mini-ls"><thead><tr><th>#</th><th class="tm-h">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>PTS</th></tr></thead><tbody>${rows}</tbody></table>`;
-  }
-
-  function groupsHtml() {
-    if (!state.groups || !state.groups.length) return '';
-    const t = state.tournament;
-    return `
-      <section id="groups" class="panel">
-        <div class="panel-head"><div><h2>Groups</h2>
-          <p class="hint">${t.status === 'registration'
-            ? 'Teams are placed in a group automatically when they are approved.'
-            : `Every team plays the other ${t.groupSize - 1} teams in its group. Results feed the league table above.`}</p></div></div>
-        <div class="group-grid">${state.groups.map((g) => `
-          <div class="group-card" id="grp-${g.index}">
-            <header><h3>${esc(g.name)}</h3>${downloadBtn('group', g.index, 'PNG')}</header>
-            <div class="table-wrap">${groupTableHtml(g)}</div>
-          </div>`).join('')}</div>
-      </section>`;
   }
 
   function matchdayDef(round) {
@@ -373,31 +409,6 @@
     if (def) TS.downloadPng(def, state.tournament.name);
   }
 
-  // ---------------------------------------------------------------- html rendering
-  function cellHtml(c, col) {
-    let inner;
-    if (c && typeof c === 'object') {
-      if (c.team) {
-        inner = `<button class="team-link" data-team="${esc(c.team)}"><span class="code">${esc(c.code || '')}</span><span class="nm">${esc(c.t)}</span></button>`;
-      } else {
-        inner = `<span class="${esc(c.cls || '')}">${esc(c.t)}</span>`;
-      }
-    } else inner = esc(c);
-    return `<td class="a-${col.align || 'center'}">${inner}</td>`;
-  }
-
-  function tableHtml(def, extraClass = '') {
-    const head = def.columns.map((c) => `<th class="a-${c.align || 'center'}">${esc(c.label)}</th>`).join('');
-    const body = def.rows
-      .map((r) => `<tr${r.zone ? ` class="z-${r.zone}"` : ''}>${r.cells.map((c, i) => cellHtml(c, def.columns[i])).join('')}</tr>`)
-      .join('');
-    const empty = def.rows.length ? '' : '<p class="empty">Nothing here yet.</p>';
-    return `<div class="table-wrap ${extraClass}"><table class="grid"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${empty}`;
-  }
-
-  function downloadBtn(kind, arg, label = 'Download PNG') {
-    return `<button class="btn ghost small" data-dl="${kind}"${arg !== undefined ? ` data-arg="${esc(arg)}"` : ''}>${label}</button>`;
-  }
 
   function statusPill() {
     const t = state.tournament;
@@ -408,51 +419,262 @@
       : '<span class="pill full">Teams confirmed</span>';
   }
 
-  const BAUBLES = `<div class="baubles" aria-hidden="true">
-    <div class="bauble"><span class="cord"></span><svg viewBox="0 0 64 70" width="58" height="64"><rect x="26" y="0" width="12" height="9" rx="2" fill="#e9c15a"/><circle cx="32" cy="38" r="26" fill="#d62839"/><path d="M8 33c10 6 38 6 48 0M10 46c12 7 32 7 44 0" stroke="#ffd24a" stroke-width="3" fill="none"/><ellipse cx="22" cy="26" rx="5" ry="10" fill="#fff" opacity=".4" transform="rotate(25 22 26)"/></svg></div>
-    <div class="bauble"><span class="cord"></span><svg viewBox="0 0 64 70" width="66" height="73"><rect x="26" y="0" width="12" height="9" rx="2" fill="#e9c15a"/><circle cx="32" cy="38" r="26" fill="#fff8ec" stroke="#0b1d15" stroke-width="2"/><polygon points="32,27 41,33.5 37.6,44 26.4,44 23,33.5" fill="#0b1d15"/><path d="M32 27v-7M41 33.5l7-2.5M37.6 44l5 6M26.4 44l-5 6M23 33.5l-7-2.5" stroke="#0b1d15" stroke-width="2" fill="none"/></svg></div>
-    <div class="bauble"><span class="cord"></span><svg viewBox="0 0 64 70" width="54" height="60"><rect x="26" y="0" width="12" height="9" rx="2" fill="#d62839"/><circle cx="32" cy="38" r="26" fill="#ffc94a"/><path d="M32 12l5 10 11 1.5-8 7.5 2 11-10-5.5L22 42l2-11-8-7.5 11-1.5z" fill="#1f8a4c"/><ellipse cx="21" cy="25" rx="4" ry="8" fill="#fff" opacity=".45" transform="rotate(25 21 25)"/></svg></div>
-  </div>`;
+  const RULE_GROUP = 'Group matches count the 90-minute score only. There is no extra time and no penalties, so a draw stays a draw (1 point each).';
+  const RULE_KO = 'Extra time and penalties count from the knockout playoffs onward. A match level after 90 minutes goes to extra time, and if it is still level, to penalties. The score shown includes extra time, and penalties only decide the winner.';
 
-  function heroHtml() {
-    const t = state.tournament;
-    const champ = t.championId ? byId[t.championId] : null;
-    const started = t.status !== 'registration';
-    const pct = Math.min(100, Math.round((t.approvedCount / t.requiredTeams) * 100));
-    return `
-      <header class="hero">
-        ${BAUBLES}
-        ${state.archived ? `<div class="archive-banner"><span>Archived tournament, saved ${TS.fmtDate(state.savedAt)}.</span>
-          <button class="btn small ghost" data-act="back-live">Back to the current tournament</button></div>` : ''}
-        <div class="hero-bar">
-          <span class="sponsor">Website by ${TS.devLink()}</span>
-          ${state.archived ? '<span class="pill done">Archived</span>' : statusPill()}
-        </div>
-        <h1>${esc(t.name)}</h1>
-        <p class="lede">${t.groupCount
-          ? `${t.requiredTeams} clubs in ${t.groupCount} groups of ${t.groupSize}. Everyone plays the other ${t.groupSize - 1} in their group, then the overall top ${t.directSpots} go straight to the quarter-finals and ${t.directSpots + 1}th to ${t.playoffLast}th play the playoffs.`
-          : `${t.requiredTeams} clubs, a league phase, playoffs, quarter-finals, semi-finals and a final.`}</p>
-        ${state.archived ? '' : '<p class="greeting"><i>★</i> Merry Christmas and good luck to every team <i>★</i></p>'}
-        ${t.demo ? '<div class="demo-banner demo-after">Demo mode: sample Premier League clubs are in this tournament, so nothing here is real.</div>' : ''}
-        ${started ? '' : `
-        <div class="progress" aria-label="Teams confirmed">
-          <div class="bar"><i style="width:${pct}%"></i></div>
-          <span><b>${t.approvedCount}</b> of ${t.requiredTeams} teams confirmed</span>
-        </div>`}
-        ${champ ? `<div class="champion"><span class="trophy" aria-hidden="true">★</span><div><small>Champions</small><strong>${esc(champ.name)}</strong></div></div>` : ''}
-      </header>`;
+  // ---------------------------------------------------------------- small building blocks
+  const downloadBtn = (kind, arg, label = 'Download PNG') =>
+    `<button class="btn ghost small" data-dl="${kind}"${arg !== undefined ? ` data-arg="${esc(arg)}"` : ''}>${label}</button>`;
+
+  const crest = (t) => `<span class="crest">${esc(t.code)}</span>`;
+  const tbd = (label) => `<span class="tbd">${esc(label || 'To be decided')}</span>`;
+
+  function teamBtn(t, which) {
+    return which === 'home'
+      ? `<button class="team-link" data-team="${esc(t.id)}"><span class="nm">${esc(t.name)}</span>${crest(t)}</button>`
+      : `<button class="team-link" data-team="${esc(t.id)}">${crest(t)}<span class="nm">${esc(t.name)}</span></button>`;
   }
 
-  function registerHtml() {
+  function matchRow(m, opts = {}) {
+    const h = byId[m.home], a = byId[m.away];
+    const score = m.played ? `<span class="score done">${m.homeScore}<i>–</i>${m.awayScore}</span>` : '<span class="score">v</span>';
+    const pens = m.played && m.penWinner && byId[m.winner] ? `<span class="pens">${esc(byId[m.winner].name)} win on penalties</span>` : '';
+    return `<div class="mrow${m.played ? ' played' : ''}${m.winner && m.winner === m.home ? ' hw' : ''}${m.winner && m.winner === m.away ? ' aw' : ''}">
+      ${opts.tag ? `<span class="mtag">${esc(opts.tag)}</span>` : ''}
+      <div class="mteams"><span class="tside home">${h ? teamBtn(h, 'home') : tbd(m.homeLabel)}</span>${score}<span class="tside away">${a ? teamBtn(a, 'away') : tbd(m.awayLabel)}</span></div>
+      ${pens}</div>`;
+  }
+
+  function progress() {
+    const t = state.tournament, ms = state.matches;
+    const league = ms.filter((m) => m.stage === 'league');
+    let stage = 'Registration';
+    if (t.status === 'completed') stage = 'Finished';
+    else if (t.status === 'running') {
+      if (!t.leagueDone) {
+        const r = Math.min(...league.filter((m) => !m.played).map((m) => m.round));
+        stage = `Group stage, matchday ${r}`;
+      } else {
+        const next = ['playoff', 'qf', 'sf', 'final'].find((s) => ms.some((m) => m.stage === s && !m.played));
+        stage = TS.STAGE_LABEL[next] || 'Knockouts';
+      }
+    }
+    return { stage, played: ms.filter((m) => m.played).length, total: ms.length };
+  }
+
+  function stepsHtml() {
     const t = state.tournament;
-    if (state.archived || t.status !== 'registration') return '';
-    if (!t.registrationOpen) {
-      return `<section id="register" class="panel"><h2>Registration</h2><p class="hint">All ${t.requiredTeams} places are taken. The admin will start the tournament shortly.</p></section>`;
+    const items = [
+      ['Groups', `${t.requiredTeams} teams are placed in ${t.groupCount} groups of ${t.groupSize}. Each team plays the other ${t.groupSize - 1} in its group.`],
+      ['League table', 'All teams are ranked together by points, then goal difference, then goals scored.'],
+      ['Qualification', `The top ${t.directSpots} go straight to the quarter-finals. ${ordinal(t.directSpots + 1)} to ${ordinal(t.playoffLast)} play the knockout playoffs.`],
+      ['Knockouts', 'Playoffs, quarter-finals, semi-finals and the final decide the champion.'],
+    ];
+    return `<ol class="steps">${items.map(([h, p]) => `<li><b>${h}</b><p>${p}</p></li>`).join('')}</ol>`;
+  }
+
+  // ---------------------------------------------------------------- the pages (tabs)
+  function viewOverview() {
+    const t = state.tournament;
+    const started = t.status !== 'registration';
+    const p = progress();
+    const tiles = `<div class="tiles">
+      <div class="tile"><span>Teams</span><b>${t.approvedCount}<small>/${t.requiredTeams}</small></b></div>
+      <div class="tile"><span>Groups</span><b>${t.groupCount}</b></div>
+      <div class="tile"><span>Matches played</span><b>${p.played}<small>/${p.total}</small></b></div>
+      <div class="tile"><span>Stage</span><b class="txt">${esc(p.stage)}</b></div></div>`;
+
+    if (!started) {
+      const pct = Math.min(100, Math.round((t.approvedCount / t.requiredTeams) * 100));
+      const boxes = (state.groups || []).map((g) => {
+        const names = g.standings.map((r) => (byId[r.teamId] ? byId[r.teamId].name : ''));
+        while (names.length < t.groupSize) names.push(null);
+        return `<div class="group-box"><b>${esc(g.name)}</b><ol>${names.map((n) => (n ? `<li>${esc(n)}</li>` : '<li class="empty-slot">Open place</li>')).join('')}</ol></div>`;
+      }).join('');
+      return `${tiles}
+        <div class="two">
+          <section class="card">
+            <div class="card-head"><div><h2>Teams joining</h2><p class="hint">${t.approvedCount} of ${t.requiredTeams} places filled. Groups are drawn automatically as teams are approved.</p></div>
+              <button class="btn ghost small" data-go="teams">All teams</button></div>
+            <div class="progress"><div class="bar"><i style="width:${pct}%"></i></div></div>
+            <div class="group-boxes">${boxes}</div>
+          </section>
+          <section class="card">
+            <h2>How it works</h2>${stepsHtml()}
+            ${t.registrationOpen && !state.archived ? '<p><button class="btn primary" data-go="register">Register your team</button></p>' : ''}
+          </section>
+        </div>`;
+    }
+
+    const latest = state.matches.filter((m) => m.played).slice(-4).reverse();
+    const next = state.matches.filter((m) => !m.played && m.home && m.away).slice(0, 4);
+    const tag = (m) => (m.stage === 'league' ? `${m.groupName}, MD ${m.round}` : TS.slotName(m.slot));
+    return `${tiles}
+      <div class="two">
+        <section class="card">
+          <div class="card-head"><div><h2>League table</h2><p class="hint">Top 10 of ${t.requiredTeams} teams.</p></div>
+            <button class="btn ghost small" data-go="table">Full table</button></div>
+          ${leagueTableHtml({ limit: 10, compact: true })}
+        </section>
+        <div class="stack-cards">
+          <section class="card">
+            <div class="card-head"><h2>Latest results</h2><button class="btn ghost small" data-go="matches">All matches</button></div>
+            ${latest.length ? latest.map((m) => matchRow(m, { tag: tag(m) })).join('') : '<p class="empty">No results yet.</p>'}
+          </section>
+          <section class="card">
+            <h2>Coming up</h2>
+            ${next.length ? next.map((m) => matchRow(m, { tag: tag(m) })).join('') : '<p class="empty">No more matches to play.</p>'}
+          </section>
+        </div>
+      </div>`;
+  }
+
+  function viewTable() {
+    const t = state.tournament;
+    const hasGroups = state.groups && state.groups.length;
+    const seg = hasGroups
+      ? `<div class="seg" role="tablist"><button class="${ui.tableView === 'overall' ? 'on' : ''}" data-tv="overall">Overall table</button><button class="${ui.tableView === 'groups' ? 'on' : ''}" data-tv="groups">Groups</button></div>`
+      : '';
+    if (hasGroups && ui.tableView === 'groups') {
+      return `<section class="card">
+        <div class="card-head"><div><h2>Groups</h2><p class="hint">${t.status === 'registration'
+          ? 'Teams are placed in a group automatically when they are approved.'
+          : `Every team plays the other ${t.groupSize - 1} teams in its group. ${RULE_NOTE_GROUP}`}</p></div>${seg}</div>
+        <div class="group-grid">${state.groups.map((g) => `
+          <div class="group-card">
+            <header><h3>${esc(g.name)}</h3>${downloadBtn('group', g.index, 'PNG')}</header>
+            <div class="table-wrap">${groupTableHtml(g)}</div>
+          </div>`).join('')}</div>
+      </section>`;
+    }
+    const note = t.status === 'registration'
+      ? 'Places fill as teams are approved. Positions start counting once the tournament begins.'
+      : t.leagueDone
+      ? 'Group stage finished. The top 4 are in the quarter-finals; 5th to 12th are in the playoffs.'
+      : 'All teams ranked together. Positions update automatically as group results come in. Colours show where each place leads once every group match is played.';
+    return `<section class="card">
+      <div class="card-head"><div><h2>League table</h2><p class="hint">${note}</p></div>${seg}</div>
+      ${leagueTableHtml()}
+      <ul class="legend">${legendItems().map((l) => `<li><i style="background:${l.color}"></i>${esc(l.label)}</li>`).join('')}</ul>
+      <div class="card-foot"><span class="hint">${RULE_NOTE_GROUP}</span>${downloadBtn('league')}</div>
+    </section>`;
+  }
+
+  function stageOptions() {
+    const t = state.tournament;
+    const opts = [];
+    for (let r = 1; r <= t.leagueRounds; r++) opts.push({ key: 'L' + r, label: 'Matchday ' + r, short: 'MD ' + r });
+    [['playoff', 'Playoffs'], ['qf', 'Quarter-finals'], ['sf', 'Semi-finals'], ['final', 'Final']].forEach(([k, l]) => opts.push({ key: k, label: k === 'playoff' ? 'Knockout playoffs' : l, short: l }));
+    return opts;
+  }
+
+  const matchesFor = (key) =>
+    key.startsWith('L')
+      ? state.matches.filter((m) => m.stage === 'league' && m.round === Number(key.slice(1)))
+      : state.matches.filter((m) => m.stage === key);
+
+  function viewMatches() {
+    const opts = stageOptions();
+    if (!opts.some((o) => o.key === ui.matchSel)) {
+      const open = opts.find((o) => matchesFor(o.key).some((m) => !m.played));
+      ui.matchSel = (open || opts[opts.length - 1]).key;
+    }
+    const sel = opts.find((o) => o.key === ui.matchSel);
+    const ms = matchesFor(sel.key);
+    const league = sel.key.startsWith('L');
+    const played = ms.filter((m) => m.played).length;
+    const chips = opts.map((o) => {
+      const l = matchesFor(o.key);
+      const done = l.length > 0 && l.every((m) => m.played);
+      return `<button class="chip${o.key === sel.key ? ' on' : ''}${done ? ' done' : ''}" data-sel="${o.key}">${esc(o.short)}</button>`;
+    }).join('');
+    let list;
+    if (league) {
+      const gs = [...new Set(ms.map((m) => m.group))].sort((a, b) => a - b);
+      list = gs.map((g) => `<h3 class="gh">${esc(state.groups[g].name)}</h3>${ms.filter((m) => m.group === g).map((m) => matchRow(m)).join('')}`).join('');
+    } else {
+      list = ms.map((m) => matchRow(m, { tag: TS.slotName(m.slot) })).join('');
+    }
+    return `<section class="card">
+      <div class="chips scroll" role="tablist" aria-label="Choose matchday or stage">${chips}</div>
+      <div class="card-head"><div><h2>${esc(sel.label)}</h2><p class="hint">${played} of ${ms.length} played. ${league ? RULE_NOTE_GROUP : RULE_NOTE_KO}</p></div>
+        ${league ? downloadBtn('md', sel.key.slice(1)) : downloadBtn('stage', sel.key)}</div>
+      <div class="mlist">${list}</div>
+    </section>`;
+  }
+
+  function kcard(m) {
+    const row = (id, label, score, win) => {
+      const t = byId[id];
+      return `<div class="kteam${win ? ' win' : ''}">${t
+        ? `<button class="team-link" data-team="${esc(t.id)}">${crest(t)}<span class="nm">${esc(t.name)}</span></button>`
+        : `<span class="crest ph">?</span>${tbd(label)}`}<b class="ks">${score === null ? '' : score}</b></div>`;
+    };
+    return `<article class="kcard${m.played ? ' done' : ''}">
+      <header>${esc(TS.slotName(m.slot))}</header>
+      ${row(m.home, m.homeLabel, m.played ? m.homeScore : null, m.winner && m.winner === m.home)}
+      ${row(m.away, m.awayLabel, m.played ? m.awayScore : null, m.winner && m.winner === m.away)}
+      ${m.played && m.penWinner && byId[m.winner] ? `<footer>${esc(byId[m.winner].name)} win on penalties</footer>` : ''}
+    </article>`;
+  }
+
+  function viewKnockouts() {
+    const stages = [['playoff', 'Knockout playoffs'], ['qf', 'Quarter-finals'], ['sf', 'Semi-finals'], ['final', 'Final']];
+    const cols = stages.map(([k, l]) => `
+      <section class="kcol">
+        <div class="kcol-head"><h3>${l}</h3>${downloadBtn('stage', k, 'PNG')}</div>
+        ${state.matches.filter((m) => m.stage === k).map(kcard).join('')}
+      </section>`).join('');
+    return `<section class="card">
+      <div class="card-head"><div><h2>Knockout stage</h2><p class="hint">Teams fill in by themselves as results arrive. ${RULE_NOTE_KO}</p></div></div>
+      <div class="bracket">${cols}</div>
+    </section>`;
+  }
+
+  function viewTeams() {
+    const t = state.tournament;
+    const groups = state.groups || [];
+    const chips = groups.length
+      ? `<div class="chips scroll"><button class="chip${ui.teamGroup === 'all' ? ' on' : ''}" data-tg="all">All teams</button>${groups.map((g) => `<button class="chip${String(ui.teamGroup) === String(g.index) ? ' on' : ''}" data-tg="${g.index}">${esc(g.name)}</button>`).join('')}</div>`
+      : '';
+    const list = state.teams.filter((tm) => ui.teamGroup === 'all' || String(tm.group) === String(ui.teamGroup));
+    const cards = list.map((tm) => `<button class="team-card" data-team="${esc(tm.id)}">
+        <span class="badge">${esc(tm.code)}</span>
+        <span class="tn">${esc(tm.name)}</span>
+        ${tm.groupName ? `<span class="grp-tag">${esc(tm.groupName)}</span>` : ''}
+        <span class="ts ${esc(tm.status.code)}">${esc(tm.status.text)}</span>
+        ${tm.phone ? `<span class="tphone">${TS.flag(phoneIso(tm))}${esc(TS.formatPhone(tm.phone, tm.countryIso))}</span>` : ''}</button>`).join('');
+    const empty = t.status === 'registration' && ui.teamGroup === 'all'
+      ? Array.from({ length: Math.max(0, t.requiredTeams - state.teams.length) }, () => '<div class="team-card ghost"><span class="badge">---</span><span class="tn">Open place</span></div>').join('')
+      : '';
+    return `<section class="card">
+      <div class="card-head"><div><h2>Teams</h2><p class="hint">Tap a team to see its contact number, fixtures and results.</p></div>${state.teams.length ? downloadBtn('teams') : ''}</div>
+      ${chips}
+      <div class="team-grid">${cards}${empty}</div>
+    </section>`;
+  }
+
+  function viewRules() {
+    return `
+      <section class="card"><h2>How the tournament works</h2>${stepsHtml()}</section>
+      <section class="card">
+        <h2>Match rules</h2>
+        <div class="rule-cards">
+          <div class="rule"><span class="tag">90&prime;</span><b>Group stage</b><p>${RULE_GROUP}</p></div>
+          <div class="rule"><span class="tag">ET + PEN</span><b>Knockouts</b><p>${RULE_KO}</p></div>
+        </div>
+      </section>`;
+  }
+
+  function viewRegister() {
+    const t = state.tournament;
+    if (!t.registrationOpen || state.archived) {
+      return '<section class="card narrow"><h2>Registration</h2><p class="hint">Registration is closed.</p></section>';
     }
     return `
-      <section id="register" class="panel">
-        <div class="panel-head"><div><h2>Register your team</h2>
-        <p class="hint">Fill in the form. The admin reviews every registration, and approved teams appear on this page.</p></div></div>
+      <section class="card narrow">
+        <div class="card-head"><div><h2>Register your team</h2>
+          <p class="hint">Fill in the form. The admin reviews every registration, and approved teams appear on this site.</p></div></div>
         <form id="register-form" class="form" autocomplete="off" novalidate>
           <label>Your name<input name="ownerName" maxlength="40" required placeholder="Full name"></label>
           <label>Team name<input name="teamName" maxlength="40" required placeholder="e.g. Manchester United"></label>
@@ -466,180 +688,101 @@
       </section>`;
   }
 
-  const RULE_GROUP = 'Group matches count the 90-minute score only. There is no extra time and no penalties, so a draw stays a draw (1 point each).';
-  const RULE_KO = 'Extra time and penalties count from the knockout playoffs onward. A match level after 90 minutes goes to extra time, and if it is still level, to penalties. The score shown includes extra time, and penalties only decide the winner.';
-
-  function rulesHtml() {
-    return `
-      <section id="rules" class="panel rules">
-        <div class="panel-head"><div><h2>Match rules</h2></div></div>
-        <div class="rule-cards">
-          <div class="rule"><span class="tag">90&prime;</span><b>Group stage</b><p>${RULE_GROUP}</p></div>
-          <div class="rule"><span class="tag">ET + PEN</span><b>Knockouts</b><p>${RULE_KO}</p></div>
-        </div>
-      </section>`;
-  }
-
-  function leagueHtml() {
-    const t = state.tournament;
-    const note =
-      t.status === 'registration'
-        ? 'Places fill as teams are approved. Positions start counting once the tournament begins.'
-        : t.leagueDone
-        ? 'Group stage finished. The top 4 are in the quarter-finals; 5th to 12th are in the playoffs.'
-        : 'All teams ranked together. Positions update automatically as group results come in. Colours show where each place leads once every group match is played.';
-    return `
-      <section id="table" class="panel feature">
-        <div class="panel-head"><div><h2>League table</h2><p class="hint">${note}</p></div>${downloadBtn('league')}</div>
-        ${leagueTableHtml()}
-        <ul class="legend">${legendItems().map((l) => `<li><i style="background:${l.color}"></i>${esc(l.label)}</li>`).join('')}</ul>
-      </section>`;
-  }
-
-  function knockoutHtml() {
-    if (state.tournament.status === 'registration') return '';
-    const blocks = ['playoff', 'qf', 'sf', 'final']
-      .map((stage) => {
-        const def = stageDef(stage);
-        return `
-        <div class="stage" id="ko-${stage}">
-          <div class="panel-head"><h3>${esc(def.title)}</h3>${downloadBtn('stage', stage)}</div>
-          ${tableHtml(def, 'ko')}
-        </div>`;
-      })
-      .join('');
-    return `
-      <section id="knockout" class="panel">
-        <div class="panel-head"><div><h2>Knockout stage</h2>
-        <p class="hint">Teams fill in by themselves as results arrive. Matches level after 90 minutes go to extra time, then penalties.</p></div></div>
-        ${blocks}
-      </section>`;
-  }
-
-  function matchdaysHtml() {
-    const t = state.tournament;
-    if (t.status === 'registration' || !t.leagueRounds) return '';
-    let current = t.leagueRounds;
-    for (let r = 1; r <= t.leagueRounds; r++) {
-      if (state.matches.some((m) => m.stage === 'league' && m.round === r && !m.played)) { current = r; break; }
-    }
-    const items = [];
-    for (let r = 1; r <= t.leagueRounds; r++) {
-      const ms = state.matches.filter((m) => m.stage === 'league' && m.round === r);
-      const played = ms.filter((m) => m.played).length;
-      const key = 'md' + r;
-      const open = key in detailsOpen ? detailsOpen[key] : r === current && !t.leagueDone;
-      items.push(`
-        <details class="md" data-key="${key}"${open ? ' open' : ''}>
-          <summary><span>Matchday ${r}</span><em>${played} of ${ms.length} played</em></summary>
-          <div class="md-body">${downloadBtn('md', r)}${tableHtml(matchdayDef(r), 'md')}</div>
-        </details>`);
-    }
-    return `
-      <section id="matchdays" class="panel">
-        <div class="panel-head"><div><h2>Matchdays</h2><p class="hint">Every group match, home team first. Each team rests on one matchday.</p></div></div>
-        ${items.join('')}
-      </section>`;
-  }
-
-  function teamsHtml() {
-    const t = state.tournament;
-    const cards = state.teams
-      .map(
-        (tm) => `<button class="team-card" data-team="${esc(tm.id)}">
-          <span class="badge">${esc(tm.code)}</span>
-          <span class="tn">${esc(tm.name)}</span>
-          ${tm.groupName ? `<span class="grp-tag">${esc(tm.groupName)}</span>` : ''}
-          <span class="ts ${esc(tm.status.code)}">${esc(tm.status.text)}</span>
-          ${tm.phone ? `<span class="tphone">${TS.flag(phoneIso(tm))}${esc(TS.formatPhone(tm.phone, tm.countryIso))}</span>` : ''}</button>`
-      )
-      .join('');
-    const empty = Array.from({ length: Math.max(0, t.requiredTeams - state.teams.length) }, () => '<div class="team-card ghost"><span class="badge">---</span><span class="tn">Open place</span></div>');
-    return `
-      <section id="teams" class="panel">
-        <div class="panel-head"><div><h2>Teams</h2>
-        <p class="hint">Tap a team to see its fixtures, results and standing.</p></div>
-        ${state.teams.length ? downloadBtn('teams') : ''}</div>
-        <div class="team-grid">${cards}${t.status === 'registration' ? empty.join('') : ''}</div>
-      </section>`;
-  }
-
-  function historyHtml() {
+  function viewHistory() {
     const list = state.archived ? [] : state.archives || [];
-    if (!list.length) return '';
+    return `<section class="card">
+      <div class="card-head"><div><h2>Past tournaments</h2><p class="hint">Results of earlier tournaments, kept for reference.</p></div></div>
+      <div class="archive-list">${list.map((a) => `
+        <div class="archive-card"><strong>${esc(a.name)}</strong>
+          <span>${a.championName ? 'Champions: ' + esc(a.championName) : 'Not finished'}</span>
+          <span>${a.teamCount} teams, saved ${TS.fmtDate(a.savedAt)}</span>
+          <button class="btn small ghost" data-act="open-archive" data-id="${esc(a.id)}">View tables</button></div>`).join('')}
+      </div>
+    </section>`;
+  }
+
+  function viewHtml() {
+    switch (ui.tab) {
+      case 'table': return viewTable();
+      case 'matches': return viewMatches();
+      case 'knockouts': return viewKnockouts();
+      case 'teams': return viewTeams();
+      case 'rules': return viewRules();
+      case 'register': return viewRegister();
+      case 'history': return viewHistory();
+      default: return viewOverview();
+    }
+  }
+
+  // ---------------------------------------------------------------- banner, footer, render
+  function heroHtml() {
+    const t = state.tournament;
+    const champ = t.championId ? byId[t.championId] : null;
     return `
-      <section id="history" class="panel">
-        <div class="panel-head"><div><h2>Past tournaments</h2><p class="hint">Results of earlier tournaments, kept for reference.</p></div></div>
-        <div class="archive-list">${list.map((a) => `
-          <div class="archive-card"><strong>${esc(a.name)}</strong>
-            <span>${a.championName ? 'Champions: ' + esc(a.championName) : 'Not finished'}</span>
-            <span>${a.teamCount} teams, saved ${TS.fmtDate(a.savedAt)}</span>
-            <button class="btn small ghost" data-act="open-archive" data-id="${esc(a.id)}">View tables</button></div>`).join('')}
+      <header class="hero">
+        <div class="hero-inner">
+          ${state.archived ? `<div class="archive-banner"><span>Archived tournament, saved ${TS.fmtDate(state.savedAt)}.</span>
+            <button class="btn small ghost" data-act="back-live">Back to the current tournament</button></div>` : ''}
+          ${t.demo ? '<div class="demo-banner">Demo mode: sample Premier League clubs are in this tournament, so nothing here is real.</div>' : ''}
+          <div class="hero-row">
+            <div class="hero-main">
+              <div class="hero-meta">${state.archived ? '<span class="pill done">Archived</span>' : statusPill()}${state.archived ? '' : '<span class="xmas">Merry Christmas</span>'}</div>
+              <h1>${esc(t.name)}</h1>
+              <p class="sub">${t.groupCount
+                ? `${t.requiredTeams} clubs in ${t.groupCount} groups. Group stage, then playoffs, quarter-finals, semi-finals and the final.`
+                : `${t.requiredTeams} clubs, a league phase and knockouts.`}</p>
+              ${t.registrationOpen && !state.archived ? '<a class="btn primary" href="#/register">Register your team</a>' : ''}
+            </div>
+            ${champ ? `<div class="champion"><span class="trophy" aria-hidden="true">★</span><div><small>Champions</small><strong>${esc(champ.name)}</strong></div></div>` : ''}
+          </div>
         </div>
-      </section>`;
+      </header>`;
   }
 
   function footerHtml() {
-    return `<footer class="foot"><span>Website developed by ${TS.devLink()}</span><span>Tap the name to chat on WhatsApp</span></footer>`;
+    return `<footer class="foot"><div class="foot-inner">
+      <span>Website developed by ${TS.devLink()}. Tap the name to chat on WhatsApp.</span>
+      <span>Happy holidays and good luck to every team.</span></div></footer>`;
+  }
+
+  function renderNav() {
+    $('#topnav').hidden = false;
+    $('#brand-name').textContent = state.tournament.name;
+    const box = $('#nav-links');
+    box.innerHTML = availableTabs()
+      .map(([id, l]) => `<a href="#/${id}" class="${ui.tab === id ? 'on' : ''}"${ui.tab === id ? ' aria-current="page"' : ''}>${esc(l)}</a>`)
+      .join('');
+    const on = $('a.on', box);
+    if (on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
   }
 
   function render() {
     byId = Object.fromEntries(state.teams.map((t) => [t.id, t]));
     document.title = state.tournament.name;
+    if (!availableTabs().some(([id]) => id === ui.tab)) ui.tab = 'overview';
     renderNav();
     const kept = captureForm();
-    $('#app').innerHTML = [heroHtml(), registerHtml(), rulesHtml(), leagueHtml(), groupsHtml(), knockoutHtml(), matchdaysHtml(), teamsHtml(), historyHtml(), footerHtml()].join('');
+    $('#app').innerHTML = `${heroHtml()}<main class="page">${viewHtml()}</main>${footerHtml()}`;
     restoreForm(kept);
     TS.syncCountryButton();
+    if (TS.snowResize) TS.snowResize();
     if (openTeamId) {
       if (byId[openTeamId]) showTeam(openTeamId);
       else closeTeam();
     }
   }
 
-  // ---------------------------------------------------------------- top navigation + search
-  function navLinks() {
-    const t = state.tournament;
-    const started = t.status !== 'registration';
-    return [
-      t.registrationOpen ? ['register', 'Register'] : null,
-      ['rules', 'Rules'],
-      ['table', 'League table'],
-      state.groups && state.groups.length ? ['groups', 'Groups'] : null,
-      started ? ['knockout', 'Knockouts'] : null,
-      started ? ['matchdays', 'Matchdays'] : null,
-      ['teams', 'Teams'],
-      !state.archived && (state.archives || []).length ? ['history', 'Past tournaments'] : null,
-    ].filter(Boolean);
-  }
-
-  let spy = null;
-  function renderNav() {
-    $('#topnav').hidden = false;
-    $('#brand-name').textContent = state.tournament.name;
-    $('#nav-links').innerHTML = navLinks().map(([id, l]) => `<a href="#${id}">${esc(l)}</a>`).join('');
-    if (spy) spy.disconnect();
-    if (!('IntersectionObserver' in window)) return;
-    const links = $$('#nav-links a');
-    spy = new IntersectionObserver(
-      (entries) => entries.forEach((en) => {
-        if (en.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
-      }),
-      { rootMargin: '-25% 0px -65% 0px' }
-    );
-    links.forEach((a) => { const el = document.querySelector(a.getAttribute('href')); if (el) spy.observe(el); });
-  }
-
   function sections() {
     const t = state.tournament;
-    const list = [{ label: 'League table', go: 'table' }, { label: 'Match rules', go: 'rules' }];
-    (state.groups || []).forEach((g) => list.push({ label: g.name, go: 'grp-' + g.index }));
+    const list = [{ label: 'Overview', go: 'overview' }, { label: 'League table', go: 'table|overall' }];
+    (state.groups || []).forEach((g) => list.push({ label: g.name, go: 'table|groups' }));
     if (t.status !== 'registration') {
-      list.push({ label: 'Knockout stage', go: 'knockout' });
-      ['playoff', 'qf', 'sf', 'final'].forEach((st) => list.push({ label: TS.STAGE_LABEL[st], go: 'ko-' + st }));
-      for (let r = 1; r <= t.leagueRounds; r++) list.push({ label: 'Matchday ' + r, go: 'md' + r });
+      for (let r = 1; r <= t.leagueRounds; r++) list.push({ label: 'Matchday ' + r, go: 'matches|L' + r });
+      list.push({ label: 'Knockout stage', go: 'knockouts' });
+      ['playoff', 'qf', 'sf', 'final'].forEach((s) => list.push({ label: TS.STAGE_LABEL[s], go: 'knockouts' }));
     }
-    list.push({ label: 'Teams', go: 'teams' });
+    list.push({ label: 'Teams', go: 'teams' }, { label: 'Match rules', go: 'rules' });
+    if (t.registrationOpen && !state.archived) list.push({ label: 'Register your team', go: 'register' });
     return list;
   }
 
@@ -673,12 +816,12 @@
     if (res.matches.length) {
       parts.push('<p class="sr-h">Matches</p>' + res.matches.map((m) => {
         const h = side(m, 'home').t, a = side(m, 'away').t;
-        const go = m.stage === 'league' ? 'md' + m.round : 'ko-' + m.stage;
+        const go = m.stage === 'league' ? 'matches|L' + m.round : 'knockouts';
         return `<button class="sr-item" role="option" data-sr="go" data-go="${go}"><span class="sr-sc">${m.played ? `${m.homeScore}–${m.awayScore}` : 'v'}</span><span class="sr-t">${esc(h)} v ${esc(a)}<small>${esc(stageText(m))}</small></span></button>`;
       }).join(''));
     }
     if (res.jump.length) {
-      parts.push('<p class="sr-h">Jump to</p>' + res.jump.map((x) =>
+      parts.push('<p class="sr-h">Pages</p>' + res.jump.map((x) =>
         `<button class="sr-item" role="option" data-sr="go" data-go="${esc(x.go)}"><span class="sr-sc">#</span><span class="sr-t">${esc(x.label)}</span></button>`).join(''));
     }
     panel.innerHTML = parts.length ? parts.join('') : `<p class="sr-empty">Nothing found for “${esc(input.value.trim())}”.</p>`;
@@ -700,19 +843,9 @@
     input.blur();
   }
 
-  function goTo(target) {
-    let el;
-    if (/^md\d+$/.test(target)) {
-      detailsOpen[target] = true;
-      el = document.querySelector(`details[data-key="${target}"]`);
-      if (el) el.open = true;
-    } else el = document.getElementById(target);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
-
   function pickResult(btn) {
     if (btn.dataset.sr === 'team') showTeam(btn.dataset.id);
-    else goTo(btn.dataset.go);
+    else navigate(btn.dataset.go);
     clearSearch();
   }
 
@@ -744,7 +877,7 @@
     });
     $('#brand').addEventListener('click', (e) => {
       e.preventDefault();
-      if (viewing) backToLive(); else window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (viewing) backToLive(); else { navigate('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     });
   }
 
