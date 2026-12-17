@@ -70,7 +70,7 @@ league table (all teams ranked together by points, goal difference, goals scored
 - *Knockouts*: playoffs, quarter-finals, semi-finals and final as match cards.
 - *Teams*: all teams (filter by group). Tap any team name anywhere for its profile: phone and WhatsApp, group, fixtures and results.
 - *Rules*, *Register* (while open) and *Past tournaments*.
-Every table can be downloaded as a PNG with a faint Nutterx Technologies watermark. The festive touches are kept light: string lights and
+Every table can be downloaded as a PNG with a faint Nutterx Technologies watermark. **Each download gets a different look**: it picks one of 12 colour palettes (light and dark) and a random design (header style, row style, qualification markers, decoration) and never repeats the previous download. The festive touches are kept light: string lights and
 snow over the banner (the snowflake button turns snow off; it is off automatically for people who prefer reduced motion). It adapts to every
 screen size, from small phones to big monitors, and the data refreshes itself every 20 seconds.
 
