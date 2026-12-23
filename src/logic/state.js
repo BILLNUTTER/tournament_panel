@@ -42,11 +42,22 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
     .sort(compareMatches);
 
   const league = ms.filter((m) => m.stage === 'league');
-  const standings = T.computeStandings(roster, league);
+  const seedRows = T.computeStandings(roster, league); // group stage only: decides who qualifies
+  const standings = T.computeOverallTable(roster, ms, seedRows); // main table: keeps counting through the knockouts
+  const seedRank = Object.fromEntries(seedRows.map((r) => [r.teamId, r.rank]));
   const groupTables = T.computeGroupStandings(roster, league, groupCount);
   const groupOf = Object.fromEntries(roster.map((t) => [t.id, t.group]));
   const leagueDone = T.isLeagueComplete(league);
   const ctx = { started, leagueDone, standings, matches: ms };
+
+  // Group stage still running: colours show where each place would lead (top 4 / playoffs / out).
+  // Once it is over: still in the tournament, eliminated, or champions.
+  const tableZone = (r) => {
+    if (!started) return null;
+    if (!leagueDone) return F.zoneFor(r.rank);
+    const code = T.teamStatus(r.teamId, ctx).code;
+    return code === 'out' ? 'out' : code === 'champion' ? 'champ' : 'alive';
+  };
 
   const finalMatch = ms.find((m) => m.stage === 'final');
   const championId = finalMatch ? T.winnerOf(finalMatch) : null;
@@ -84,7 +95,7 @@ function buildState({ settings, teams, matches, admin = false, now = new Date() 
     })),
     standings: standings.map((r) => ({
       teamId: r.teamId, rank: r.rank, group: groupOf[r.teamId], played: r.played, won: r.won, drawn: r.drawn, lost: r.lost,
-      gf: r.gf, ga: r.ga, gd: r.gd, points: r.points, zone: started ? r.zone : null, form: r.form.slice(-5),
+      gf: r.gf, ga: r.ga, gd: r.gd, points: r.points, seed: seedRank[r.teamId], zone: tableZone(r), form: r.form.slice(-5),
     })),
     matches: ms.map((m) => {
       const def = F.SLOT_DEFS[m.slot];

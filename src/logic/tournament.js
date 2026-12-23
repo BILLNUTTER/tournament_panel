@@ -28,7 +28,7 @@ function computeStandings(teams, leagueMatches) {
 
   const played = leagueMatches
     .filter(isPlayed)
-    .sort((a, b) => a.round - b.round || a.order - b.order);
+    .sort((a, b) => F.stageIndex(a.stage || 'league') - F.stageIndex(b.stage || 'league') || (a.round || 0) - (b.round || 0) || (a.order || 0) - (b.order || 0));
 
   for (const m of played) {
     const h = rows.get(m.home);
@@ -73,6 +73,21 @@ function computeGroupStandings(teams, leagueMatches, groupCount) {
     out.push(rows);
   }
   return out;
+}
+
+/**
+ * The MAIN table: every played match counts (group stage and knockouts), so teams that are still in the
+ * tournament keep collecting results while eliminated teams keep exactly the record they finished with.
+ * Win 3, draw 1 (a knockout level after extra time and settled on penalties is a draw here), loss 0.
+ * Ties are broken by points, goal difference, goals scored, then the group-stage position (seedRows).
+ * The group-stage table (computeStandings on league matches only) still decides who qualifies.
+ */
+function computeOverallTable(teams, allMatches, seedRows) {
+  const seed = new Map(seedRows.map((r) => [r.teamId, r.rank]));
+  return computeStandings(
+    teams.map((t) => ({ ...t, order: seed.get(t.id) || 999 })),
+    allMatches
+  );
 }
 
 function isLeagueComplete(leagueMatches) {
@@ -143,4 +158,4 @@ function teamStatus(teamId, ctx) {
   return { code: 'playing', text: IN_STAGE_TEXT[latest.stage] };
 }
 
-module.exports = { isPlayed, winnerOf, computeStandings, computeGroupStandings, isLeagueComplete, planKnockout, teamStatus };
+module.exports = { isPlayed, winnerOf, computeStandings, computeOverallTable, computeGroupStandings, isLeagueComplete, planKnockout, teamStatus };

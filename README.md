@@ -70,6 +70,9 @@ league table (all teams ranked together by points, goal difference, goals scored
 - *Knockouts*: playoffs, quarter-finals, semi-finals and final as match cards.
 - *Teams*: all teams (filter by group). Tap any team name anywhere for its profile: phone and WhatsApp, group, fixtures and results.
 - *Rules*, *Register* (while open) and *Past tournaments*.
+**Festive looks**: the site comes in nine looks (Pine and Holly, Winter Night, Candy Cane, Golden Gala, Northern Lights, Warm Cabin, Berry Cheer, Frosty Morning, Ember Glow). By default the colours **shuffle**: a new look on every page reload and every time a visitor opens another tab, never the same one twice in a row, with a soft fade. Anyone can lock a look they like from the palette button in the top bar, or choose "Shuffle" to go back. The looks are CSS colour sets near the end of `public/css/style.css` and the list is in `public/js/theme.js`.
+
+**Main table**: the table shows every team, ranked together. Group results build it first and decide who qualifies. After that it keeps counting the knockout results (playoffs, quarter-finals, semi-finals, final) for the teams that are still in, while eliminated teams keep exactly the record they finished with (their row is greyed and marked red). A knockout match that needs penalties counts as a draw in this table.
 Every table can be downloaded as a PNG with a faint Nutterx Technologies watermark. **Each download gets a different look**: it picks one of 12 colour palettes (light and dark) and a random design (header style, row style, qualification markers, decoration) and never repeats the previous download. The festive touches are kept light: string lights and
 snow over the banner (the snowflake button turns snow off; it is off automatically for people who prefer reduced motion). It adapts to every
 screen size, from small phones to big monitors, and the data refreshes itself every 20 seconds.

@@ -52,7 +52,9 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     window.addEventListener('hashchange', () => {
       if (!state) return;
+      const before = ui.tab;
       setTabFromHash();
+      if (ui.tab !== before && window.TSTheme) TSTheme.shuffle();
       render();
       scrollToContent();
     });
@@ -188,12 +190,18 @@
   function legendItems() {
     const t = state.tournament;
     if (t.status === 'registration') return [];
+    if (t.leagueDone) {
+      const out = [{ color: '#35e0a1', label: 'Still in the tournament' }, { color: '#ff6f7d', label: 'Eliminated' }];
+      if (t.championId) out.push({ color: '#f2b632', label: 'Champions' });
+      return out;
+    }
     const items = [{ color: '#35e0a1', label: `1 to ${t.directSpots}: quarter-finals` }];
     if (t.requiredTeams > t.directSpots) items.push({ color: '#ffc24b', label: `${t.directSpots + 1} to ${Math.min(t.playoffLast, t.requiredTeams)}: knockout playoffs` });
     if (t.requiredTeams > t.playoffLast) items.push({ color: '#ff6f7d', label: `${t.playoffLast + 1} to ${t.requiredTeams}: eliminated` });
     return items;
   }
 
+  const RULE_NOTE_MAIN = 'Main table: group and knockout results count. Teams that are out keep the record they finished with.';
   const RULE_NOTE_GROUP = 'Group matches: 90-minute scores only (no extra time or penalties).';
   const RULE_NOTE_KO = 'Knockouts: scores include extra time; matches still level are decided on penalties.';
   const groupLetter = (team) => (team && team.groupName ? team.groupName.replace('Group ', '') : '');
@@ -204,10 +212,10 @@
     const status =
       t.status === 'registration'
         ? `${t.approvedCount} of ${t.requiredTeams} teams confirmed`
-        : t.leagueDone ? 'Final league standings' : `${played} of ${t.leagueTotal} matches played`;
+        : t.status === 'completed' ? 'Final table, group stage and knockouts' : t.leagueDone ? 'Updated through the knockouts' : `${played} of ${t.leagueTotal} matches played`;
     return {
-      title: 'League table',
-      note: RULE_NOTE_GROUP,
+      title: 'Main table',
+      note: RULE_NOTE_MAIN,
       subtitle: `${status}, updated ${TS.fmtDate(state.updatedAt)}`,
       legend: legendItems(),
       columns: [
@@ -466,7 +474,7 @@
     const t = state.tournament;
     const items = [
       ['Groups', `${t.requiredTeams} teams are placed in ${t.groupCount} groups of ${t.groupSize}. Each team plays the other ${t.groupSize - 1} in its group.`],
-      ['League table', 'All teams are ranked together by points, then goal difference, then goals scored.'],
+      ['Main table', 'All teams are ranked together by points, then goal difference, then goals scored. The group stage decides who qualifies; after that the table keeps counting the knockout results for the teams still in.'],
       ['Qualification', `The top ${t.directSpots} go straight to the quarter-finals. ${ordinal(t.directSpots + 1)} to ${ordinal(t.playoffLast)} play the knockout playoffs.`],
       ['Knockouts', 'Playoffs, quarter-finals, semi-finals and the final decide the champion.'],
     ];
@@ -512,7 +520,7 @@
     return `${tiles}
       <div class="two">
         <section class="card">
-          <div class="card-head"><div><h2>League table</h2><p class="hint">Top 10 of ${t.requiredTeams} teams.</p></div>
+          <div class="card-head"><div><h2>Main table</h2><p class="hint">Top 10 of ${t.requiredTeams} teams.</p></div>
             <button class="btn ghost small" data-go="table">Full table</button></div>
           ${leagueTableHtml({ limit: 10, compact: true })}
         </section>
@@ -550,13 +558,13 @@
     const note = t.status === 'registration'
       ? 'Places fill as teams are approved. Positions start counting once the tournament begins.'
       : t.leagueDone
-      ? 'Group stage finished. The top 4 are in the quarter-finals; 5th to 12th are in the playoffs.'
+      ? 'Knockout results are added for the teams still in the tournament. Eliminated teams stay as they finished.'
       : 'All teams ranked together. Positions update automatically as group results come in. Colours show where each place leads once every group match is played.';
     return `<section class="card">
-      <div class="card-head"><div><h2>League table</h2><p class="hint">${note}</p></div>${seg}</div>
+      <div class="card-head"><div><h2>Main table</h2><p class="hint">${note}</p></div>${seg}</div>
       ${leagueTableHtml()}
       <ul class="legend">${legendItems().map((l) => `<li><i style="background:${l.color}"></i>${esc(l.label)}</li>`).join('')}</ul>
-      <div class="card-foot"><span class="hint">${RULE_NOTE_GROUP}</span>${downloadBtn('league')}</div>
+      <div class="card-foot"><span class="hint">${t.leagueDone ? RULE_NOTE_MAIN : RULE_NOTE_GROUP}</span>${downloadBtn('league')}</div>
     </section>`;
   }
 
@@ -774,7 +782,7 @@
 
   function sections() {
     const t = state.tournament;
-    const list = [{ label: 'Overview', go: 'overview' }, { label: 'League table', go: 'table|overall' }];
+    const list = [{ label: 'Overview', go: 'overview' }, { label: 'Main table', go: 'table|overall' }];
     (state.groups || []).forEach((g) => list.push({ label: g.name, go: 'table|groups' }));
     if (t.status !== 'registration') {
       for (let r = 1; r <= t.leagueRounds; r++) list.push({ label: 'Matchday ' + r, go: 'matches|L' + r });

@@ -25,7 +25,7 @@
     registrations: ['Registrations', 'Approve teams. Each approved team is put into a group automatically.'],
     setup: ['Tournament setup', 'Name, number of teams, sample teams, and the start button.'],
     scores: ['Scores', 'Search a team, then enter the result of a match that has been played.'],
-    standings: ['Standings and bracket', 'What the public sees: the league table, the groups and the knockouts.'],
+    standings: ['Standings and bracket', 'What the public sees: the main table, the groups and the knockouts.'],
     restart: ['New tournament', 'Finish this tournament and begin a new one from registration.'],
     history: ['History', 'Tournaments you chose to keep.'],
   };
@@ -401,7 +401,7 @@
         const t = found[0];
         const row = st.standings.find((r) => r.teamId === t.id);
         head = `<div class="team-summary"><span class="crest">${esc(t.code)}</span>
-          <div><b>${esc(t.name)}</b><span>${row ? `${ord(row.rank)} in the league, ${row.points} pts, ${row.played} played` : ''}</span></div></div>`;
+          <div><b>${esc(t.name)}</b><span>${row ? `${ord(row.rank)} in the table, ${row.points} pts, ${row.played} played` : ''}</span></div></div>`;
       }
     } else {
       if (!groups().some(([k]) => k === group)) group = 'L1';
@@ -473,7 +473,7 @@
         ${g.standings.map((r) => `<tr><td>${r.rank}</td><td class="a-left"><b>${esc(teams[r.teamId].name)}</b></td><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${TS.signed(r.gd)}</td><td><b>${r.points}</b></td></tr>`).join('')}
       </tbody></table></div>`).join('');
     return `
-      <section class="panel"><h2>League table</h2>
+      <section class="panel"><h2>Main table</h2>
         <p class="hint">${t.leagueDone ? 'League phase finished.' : 'Colours show where each place leads once the league phase is over.'} This is what the public sees.</p>${table}</section>
       <section class="panel"><h2>Groups</h2>
         <p class="hint">Each team plays the other ${t.groupSize - 1} in its group. Group results feed the league table above.</p>${groupTables}</section>

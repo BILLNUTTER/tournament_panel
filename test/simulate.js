@@ -142,12 +142,23 @@ function play(m, hs = rnd(4), as = rnd(4)) {
   assert.strictEqual(state.groups.length, 4);
   assert(state.groups.every((g) => g.standings.length === 5 && g.standings.every((r) => r.played === 4)));
   assert(state.teams.every((x) => /^Group [A-D]$/.test(x.groupName)));
+  // main table keeps counting knockout results; eliminated teams keep the record they finished with
+  const playedBy = (id) => t.matches.filter((m) => m.played && (m.home === id || m.away === id)).length;
+  assert(state.standings.every((r) => r.played === playedBy(r.teamId)), 'main table counts group AND knockout matches');
+  assert(state.standings.every((r, i, a) => i === 0 || a[i - 1].points >= r.points), 'main table is sorted by points');
+  const outRows = state.standings.filter((r) => r.zone === 'out');
+  assert(outRows.some((r) => r.played === 4), 'teams out after the group stage keep 4 matches');
+  assert(outRows.every((r) => r.played === 4 + t.matches.filter((m) => m.stage !== 'league' && m.played && (m.home === r.teamId || m.away === r.teamId)).length));
+  assert.strictEqual(state.standings.filter((r) => r.zone === 'champ').length, 1, 'one champion row');
+  assert(state.standings.find((r) => r.zone === 'champ').played > 4, 'the champion kept playing');
+  assert(state.standings.every((r) => ['alive', 'out', 'champ'].includes(r.zone)), 'after the group stage zones show progress');
   const champ = state.teams.find((x) => x.id === state.tournament.championId);
   assert(champ && champ.status.code === 'champion');
   assert(state.teams.every((x) => x.phone === '+10000000'), 'team phone numbers are on the public profiles');
   assert(!state.registrations, 'the full registration list stays admin-only');
   const demo = buildState({ settings, teams: [{ ...t.teams[0], isSample: true, whatsapp: 'sample' }], matches: [] });
   assert.strictEqual(demo.teams[0].phone, null, 'sample teams have no phone number');
+  console.log('ok  main table keeps updating through the knockouts for the teams still in; eliminated teams stay frozen');
   console.log(`ok  full 20-team tournament finished. Champion: ${champ.name}. Group tables: 4 x 5 teams, 4 matches each`);
 }
 

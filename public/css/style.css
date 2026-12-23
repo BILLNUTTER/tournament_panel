@@ -186,6 +186,10 @@ table.ls, table.grid { width: 100%; border-collapse: collapse; font-variant-nume
 .ls tr.z-direct td:first-child, .grid tr.z-direct td:first-child { box-shadow: inset 5px 0 0 var(--direct); }
 .ls tr.z-playoff td:first-child, .grid tr.z-playoff td:first-child { box-shadow: inset 5px 0 0 var(--playoff); }
 .ls tr.z-out td:first-child, .grid tr.z-out td:first-child { box-shadow: inset 5px 0 0 var(--out); }
+.ls tr.z-alive td:first-child, .grid tr.z-alive td:first-child { box-shadow: inset 5px 0 0 var(--direct); }
+.ls tr.z-champ td:first-child, .grid tr.z-champ td:first-child { box-shadow: inset 5px 0 0 #e0a100; }
+.ls tr.z-champ { background: #fff8e1 !important; }
+.ls tr.z-out { opacity: .72; }
 .rank { font-weight: 800; }
 .ls td.pts { font-weight: 800; font-size: 18px; color: var(--green-900); }
 .ls td.g { color: var(--muted); }
@@ -438,3 +442,100 @@ input[type=search]::-webkit-search-cancel-button { cursor: pointer; }
 .admin-grid th, .admin-grid td { text-align: left; }
 .admin-grid td:nth-child(2), .admin-grid th:nth-child(2), .admin-grid td:nth-child(4), .admin-grid th:nth-child(4) { text-align: center; }
 .panel h2 + .stepper { margin-top: 14px; }
+
+
+/* =====================================================================
+   FESTIVE LOOKS: the variables below re-colour the whole site.
+   theme.js picks one each day (or the visitor's choice) and sets <html data-theme="...">
+   ===================================================================== */
+html[data-theme="winter"] {
+  --green-950: #050d1f; --green-900: #0a1a3a; --green-800: #10285a; --green-700: #1c418a; --green-600: #2b62b8;
+  --green-200: #cddbf2; --green-100: #e3ecf9; --green-50: #f1f6fd;
+  --red: #e0364f; --red-dark: #b42740; --gold: #a9cdf7; --gold-dark: #3d6fa8;
+  --bg: #eef3fa; --line: #d6e0ef; --line-2: #e6edf7; --text: #14213a; --muted: #5a6d8c;
+}
+html[data-theme="cane"] {
+  --green-950: #2c050c; --green-900: #4a0a14; --green-800: #7a1020; --green-700: #a3182c; --green-600: #c42338;
+  --green-200: #f2c8cf; --green-100: #fbe3e6; --green-50: #fdf2f4;
+  --red: #1f7a4a; --red-dark: #175c37; --gold: #f2b632; --gold-dark: #8f6200;
+  --bg: #fbf3f1; --line: #efd5d9; --line-2: #f6e6e8; --text: #2a1216; --muted: #7a5a60;
+}
+html[data-theme="gala"] {
+  --green-950: #050505; --green-900: #101010; --green-800: #1c1c1c; --green-700: #2e2e2e; --green-600: #4a4a4a;
+  --green-200: #e6dcbc; --green-100: #f3ecd6; --green-50: #faf6e8;
+  --red: #9a7200; --red-dark: #765700; --gold: #e5b93c; --gold-dark: #7a5a00;
+  --bg: #f5f2e8; --line: #e3dcc3; --line-2: #efe9d6; --text: #1c1a12; --muted: #6c6650;
+}
+html[data-theme="aurora"] {
+  --green-950: #04161d; --green-900: #072a33; --green-800: #0b4250; --green-700: #12687a; --green-600: #1c93a0;
+  --green-200: #c0e7ea; --green-100: #dcf3f4; --green-50: #eef9fa;
+  --red: #7a4bd6; --red-dark: #5b34ad; --gold: #7be8c8; --gold-dark: #16766a;
+  --bg: #edf6f7; --line: #d2e6e8; --line-2: #e3f0f1; --text: #10272c; --muted: #557077;
+}
+html[data-theme="cabin"] {
+  --green-950: #220a13; --green-900: #3b1420; --green-800: #5a1f32; --green-700: #7e2c45; --green-600: #a03b5a;
+  --green-200: #efd0d9; --green-100: #f8e6eb; --green-50: #fcf3f6;
+  --red: #c8553d; --red-dark: #a2402b; --gold: #e9b44c; --gold-dark: #8a5d0c;
+  --bg: #faf2ee; --line: #ecd9d3; --line-2: #f5e8e3; --text: #2b1613; --muted: #7a5d58;
+}
+
+/* a different banner scene for each look */
+html[data-theme="winter"] .hero { background: radial-gradient(520px 260px at 85% 0%, rgba(169,205,247,.35), transparent 70%), radial-gradient(420px 220px at 10% 100%, rgba(255,255,255,.10), transparent 70%), linear-gradient(160deg, var(--green-900), var(--green-700) 60%, var(--green-800)); }
+html[data-theme="cane"] .hero { background: repeating-linear-gradient(-45deg, rgba(255,255,255,.07) 0 16px, transparent 16px 32px), linear-gradient(135deg, var(--green-800), var(--green-700) 60%, var(--green-800)); }
+html[data-theme="gala"] .hero { background: radial-gradient(600px 300px at 80% 10%, rgba(229,185,60,.28), transparent 70%), repeating-linear-gradient(115deg, rgba(229,185,60,.10) 0 2px, transparent 2px 26px), linear-gradient(135deg, #0a0a0a, #232323 60%, #101010); }
+html[data-theme="aurora"] .hero { background: linear-gradient(120deg, #072a33, #12687a, #4b2f9a, #1c93a0, #072a33); background-size: 300% 300%; animation: aurora 16s ease-in-out infinite; }
+html[data-theme="cabin"] .hero { background: radial-gradient(500px 300px at 12% 100%, rgba(233,180,76,.32), transparent 70%), radial-gradient(380px 220px at 90% 0%, rgba(200,85,61,.30), transparent 70%), linear-gradient(135deg, var(--green-900), var(--green-700) 60%, var(--green-800)); }
+@keyframes aurora { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@media (prefers-reduced-motion: reduce) { html[data-theme="aurora"] .hero { animation: none; } }
+
+/* pine forest skyline along the bottom of the banner */
+.hero .hero-inner { z-index: 2; }
+.hero::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 96px; z-index: 1; pointer-events: none; background: rgba(0,0,0,.34);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22220%22 height=%2270%22 viewBox=%220 0 220 70%22%3E%3Cg fill=%22%23000%22%3E%3Cpolygon points=%2214,24.0 19.9,41.5 8.1,41.5%22/%3E%3Cpolygon points=%2214,36.9 23.4,54.4 4.6,54.4%22/%3E%3Cpolygon points=%2214,49.8 27.0,67.2 1.0,67.2%22/%3E%3Crect x=%2212.7%22 y=%2264.5%22 width=%222.6%22 height=%225.5%22/%3E%3Cpolygon points=%2248,8.0 55.6,31.6 40.4,31.6%22/%3E%3Cpolygon points=%2248,25.4 60.3,48.9 35.7,48.9%22/%3E%3Cpolygon points=%2248,42.7 65.0,66.3 31.0,66.3%22/%3E%3Crect x=%2246.3%22 y=%2262.6%22 width=%223.4%22 height=%227.4%22/%3E%3Cpolygon points=%2286,30.0 91.0,45.2 81.0,45.2%22/%3E%3Cpolygon points=%2286,41.2 94.0,56.4 78.0,56.4%22/%3E%3Cpolygon points=%2286,52.4 97.0,67.6 75.0,67.6%22/%3E%3Crect x=%2284.9%22 y=%2265.2%22 width=%222.2%22 height=%224.8%22/%3E%3Cpolygon points=%22118,14.0 124.8,35.3 111.2,35.3%22/%3E%3Cpolygon points=%22118,29.7 128.9,51.0 107.1,51.0%22/%3E%3Cpolygon points=%22118,45.4 133.0,66.6 103.0,66.6%22/%3E%3Crect x=%22116.5%22 y=%2263.3%22 width=%223.0%22 height=%226.7%22/%3E%3Cpolygon points=%22156,4.0 164.1,29.1 147.9,29.1%22/%3E%3Cpolygon points=%22156,22.5 169.1,47.6 142.9,47.6%22/%3E%3Cpolygon points=%22156,41.0 174.0,66.0 138.0,66.0%22/%3E%3Crect x=%22154.2%22 y=%2262.1%22 width=%223.6%22 height=%227.9%22/%3E%3Cpolygon points=%22194,26.0 199.4,42.7 188.6,42.7%22/%3E%3Cpolygon points=%22194,38.3 202.7,55.0 185.3,55.0%22/%3E%3Cpolygon points=%22194,50.6 206.0,67.4 182.0,67.4%22/%3E%3Crect x=%22192.8%22 y=%2264.7%22 width=%222.4%22 height=%225.3%22/%3E%3C/g%3E%3C/svg%3E") repeat-x left bottom / 300px 96px; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22220%22 height=%2270%22 viewBox=%220 0 220 70%22%3E%3Cg fill=%22%23000%22%3E%3Cpolygon points=%2214,24.0 19.9,41.5 8.1,41.5%22/%3E%3Cpolygon points=%2214,36.9 23.4,54.4 4.6,54.4%22/%3E%3Cpolygon points=%2214,49.8 27.0,67.2 1.0,67.2%22/%3E%3Crect x=%2212.7%22 y=%2264.5%22 width=%222.6%22 height=%225.5%22/%3E%3Cpolygon points=%2248,8.0 55.6,31.6 40.4,31.6%22/%3E%3Cpolygon points=%2248,25.4 60.3,48.9 35.7,48.9%22/%3E%3Cpolygon points=%2248,42.7 65.0,66.3 31.0,66.3%22/%3E%3Crect x=%2246.3%22 y=%2262.6%22 width=%223.4%22 height=%227.4%22/%3E%3Cpolygon points=%2286,30.0 91.0,45.2 81.0,45.2%22/%3E%3Cpolygon points=%2286,41.2 94.0,56.4 78.0,56.4%22/%3E%3Cpolygon points=%2286,52.4 97.0,67.6 75.0,67.6%22/%3E%3Crect x=%2284.9%22 y=%2265.2%22 width=%222.2%22 height=%224.8%22/%3E%3Cpolygon points=%22118,14.0 124.8,35.3 111.2,35.3%22/%3E%3Cpolygon points=%22118,29.7 128.9,51.0 107.1,51.0%22/%3E%3Cpolygon points=%22118,45.4 133.0,66.6 103.0,66.6%22/%3E%3Crect x=%22116.5%22 y=%2263.3%22 width=%223.0%22 height=%226.7%22/%3E%3Cpolygon points=%22156,4.0 164.1,29.1 147.9,29.1%22/%3E%3Cpolygon points=%22156,22.5 169.1,47.6 142.9,47.6%22/%3E%3Cpolygon points=%22156,41.0 174.0,66.0 138.0,66.0%22/%3E%3Crect x=%22154.2%22 y=%2262.1%22 width=%223.6%22 height=%227.9%22/%3E%3Cpolygon points=%22194,26.0 199.4,42.7 188.6,42.7%22/%3E%3Cpolygon points=%22194,38.3 202.7,55.0 185.3,55.0%22/%3E%3Cpolygon points=%22194,50.6 206.0,67.4 182.0,67.4%22/%3E%3Crect x=%22192.8%22 y=%2264.7%22 width=%222.4%22 height=%225.3%22/%3E%3C/g%3E%3C/svg%3E") repeat-x left bottom / 300px 96px; }
+html[data-theme="gala"] .hero::before { background: rgba(229,185,60,.22); }
+html[data-theme="winter"] .hero::before { background: rgba(255,255,255,.14); }
+
+/* look picker */
+.theme-wrap { position: relative; }
+.theme-menu { position: absolute; top: calc(100% + 10px); right: 0; width: min(290px, calc(100vw - 24px)); background: #fff; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.28); z-index: 70; }
+.theme-menu[hidden] { display: none; }
+.menu-h { margin: 6px 8px 6px; color: var(--muted); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.theme-opt { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; text-align: left; min-height: 48px; font-weight: 600; }
+.theme-opt:hover { background: var(--green-50); } .theme-opt.on { background: var(--green-50); box-shadow: inset 3px 0 0 var(--gold); }
+.theme-opt .tn2 { display: grid; line-height: 1.2; } .theme-opt small { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+.sw { display: inline-flex; flex: none; width: 40px; height: 24px; border-radius: 7px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.18); }
+.sw i { flex: 1; }
+.nav-inner { grid-template-columns: minmax(0, 1fr) minmax(190px, 320px) auto auto; }
+@media (max-width: 760px) {
+  .nav-inner { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .search { grid-column: 1 / -1; grid-row: 2; }
+  .theme-menu { right: -4px; }
+}
+
+/* three more looks */
+html[data-theme="berry"] {
+  --green-950: #1a0a22; --green-900: #2e1240; --green-800: #4a1a66; --green-700: #6d2896; --green-600: #9038c0;
+  --green-200: #e2cdf0; --green-100: #f1e5f9; --green-50: #f8f1fc;
+  --red: #d6336c; --red-dark: #a82554; --gold: #ffc857; --gold-dark: #8a6200;
+  --bg: #f6f0fa; --line: #e4d6ee; --line-2: #eee4f5; --text: #241230; --muted: #6c5a7c;
+}
+html[data-theme="frost"] {
+  --green-950: #0a1f26; --green-900: #123540; --green-800: #1b505f; --green-700: #2b7487; --green-600: #3f9bb0;
+  --green-200: #cde6ee; --green-100: #e4f1f5; --green-50: #f2f8fa;
+  --red: #e4572e; --red-dark: #b84320; --gold: #bfe3ee; --gold-dark: #2b7487;
+  --bg: #eff5f7; --line: #d6e5ea; --line-2: #e6f0f3; --text: #12262d; --muted: #587078;
+}
+html[data-theme="ember"] {
+  --green-950: #1c0b06; --green-900: #33160c; --green-800: #5a2410; --green-700: #8a3a14; --green-600: #b85a1c;
+  --green-200: #f0d3bb; --green-100: #f9e8d8; --green-50: #fdf4ec;
+  --red: #c0392b; --red-dark: #962d22; --gold: #ffb347; --gold-dark: #8a5200;
+  --bg: #fbf4ee; --line: #efddcc; --line-2: #f6e9dc; --text: #2c160d; --muted: #7c5f4e;
+}
+html[data-theme="berry"] .hero { background: radial-gradient(520px 260px at 85% 0%, rgba(255,200,87,.25), transparent 70%), radial-gradient(420px 240px at 8% 100%, rgba(214,51,108,.30), transparent 70%), linear-gradient(140deg, var(--green-900), var(--green-700) 65%, var(--green-800)); }
+html[data-theme="frost"] .hero { background: radial-gradient(520px 260px at 80% 0%, rgba(255,255,255,.28), transparent 70%), repeating-linear-gradient(60deg, rgba(255,255,255,.05) 0 2px, transparent 2px 22px), linear-gradient(150deg, var(--green-800), var(--green-700) 60%, var(--green-800)); }
+html[data-theme="ember"] .hero { background: radial-gradient(520px 300px at 15% 100%, rgba(255,179,71,.34), transparent 70%), radial-gradient(380px 220px at 90% 10%, rgba(192,57,43,.34), transparent 70%), linear-gradient(135deg, var(--green-900), var(--green-700) 65%, var(--green-800)); }
+
+/* colours fade smoothly when the look changes */
+html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
+  transition: background-color .5s ease, color .5s ease, border-color .5s ease, box-shadow .5s ease, fill .5s ease !important;
+}

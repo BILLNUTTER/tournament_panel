@@ -23,8 +23,8 @@
     { id: 'charcoal', dark: true, page: '#101110', head: '#262826', head2: '#3a3d3a', accent: '#c6f432', accent2: '#ffffff', rowA: '#181a18', rowB: '#202320', line: '#30342f', text: '#eef2ec', strong: '#ffffff', muted: '#8d968b', win: '#9be564', name: '#c6f432' },
     { id: 'ocean', dark: true, page: '#06222b', head: '#0b4a5c', head2: '#0f7f94', accent: '#ffb347', accent2: '#7be0ff', rowA: '#0c313d', rowB: '#103c4a', line: '#1b5566', text: '#e6f7fb', strong: '#ffffff', muted: '#80b2c0', win: '#5ee1a0', name: '#a8ecff' },
   ];
-  const ZONE_LIGHT = { direct: '#1fbf8a', playoff: '#f5a623', out: '#ec5566' };
-  const ZONE_DARK = { direct: '#2fe39b', playoff: '#ffc24b', out: '#ff6b7d' };
+  const ZONE_LIGHT = { direct: '#1fbf8a', alive: '#1fbf8a', playoff: '#f5a623', out: '#ec5566', champ: '#e0a100' };
+  const ZONE_DARK = { direct: '#2fe39b', alive: '#2fe39b', playoff: '#ffc24b', out: '#ff6b7d', champ: '#ffd24a' };
 
   const HEADERS = ['band', 'center', 'card', 'slant'];
   const ROWS = ['zebra', 'cards', 'lines'];
@@ -162,7 +162,7 @@
     const T = themeIn || TS.pickPngTheme();
     const P = T.palette;
     const Z = P.dark ? ZONE_DARK : ZONE_LIGHT;
-    const zoneOf = (c) => (c === '#35e0a1' ? Z.direct : c === '#ffc24b' ? Z.playoff : c === '#ff6f7d' ? Z.out : c);
+    const zoneOf = (c) => (c === '#35e0a1' ? Z.direct : c === '#ffc24b' ? Z.playoff : c === '#ff6f7d' ? Z.out : c === '#f2b632' ? Z.champ : c);
 
     const SC = 2, PAD = 40, HEAD_H = 156, TH = 46, RH = 50, FOOT = 74;
     const cards = T.rows === 'cards';
